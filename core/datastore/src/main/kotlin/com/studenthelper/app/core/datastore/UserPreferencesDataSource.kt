@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.studenthelper.app.core.model.SupportedLanguage
@@ -36,10 +37,7 @@ data class UserPreferences(
     val selectedLanguage: SupportedLanguage = SupportedLanguage.ENGLISH,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = true,
-    val preferredStateCode: String = "IN",
-    val remindersEnabled: Boolean = true,
-    val cloudBackupConsentGranted: Boolean = false,
-    val analyticsConsentGranted: Boolean = false
+    val defaultPrintDpi: Int = 300
 )
 
 @Singleton
@@ -62,10 +60,7 @@ class UserPreferencesDataSource @Inject constructor(
                     runCatching { ThemeMode.valueOf(it) }.getOrNull()
                 } ?: ThemeMode.SYSTEM,
                 dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
-                preferredStateCode = prefs[Keys.PREFERRED_STATE] ?: "IN",
-                remindersEnabled = prefs[Keys.REMINDERS_ENABLED] ?: true,
-                cloudBackupConsentGranted = prefs[Keys.CLOUD_BACKUP_CONSENT] ?: false,
-                analyticsConsentGranted = prefs[Keys.ANALYTICS_CONSENT] ?: false
+                defaultPrintDpi = (prefs[Keys.DEFAULT_PRINT_DPI] ?: 300).coerceIn(150, 600)
             )
         }
 
@@ -85,16 +80,8 @@ class UserPreferencesDataSource @Inject constructor(
         dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
     }
 
-    suspend fun setPreferredState(stateCode: String) {
-        dataStore.edit { it[Keys.PREFERRED_STATE] = stateCode }
-    }
-
-    suspend fun setCloudBackupConsent(granted: Boolean) {
-        dataStore.edit { it[Keys.CLOUD_BACKUP_CONSENT] = granted }
-    }
-
-    suspend fun setAnalyticsConsent(granted: Boolean) {
-        dataStore.edit { it[Keys.ANALYTICS_CONSENT] = granted }
+    suspend fun setDefaultPrintDpi(dpi: Int) {
+        dataStore.edit { it[Keys.DEFAULT_PRINT_DPI] = dpi.coerceIn(150, 600) }
     }
 
     private object Keys {
@@ -102,10 +89,7 @@ class UserPreferencesDataSource @Inject constructor(
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-        val PREFERRED_STATE = stringPreferencesKey("preferred_state")
-        val REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
-        val CLOUD_BACKUP_CONSENT = booleanPreferencesKey("cloud_backup_consent")
-        val ANALYTICS_CONSENT = booleanPreferencesKey("analytics_consent")
+        val DEFAULT_PRINT_DPI = intPreferencesKey("default_print_dpi")
     }
 }
 

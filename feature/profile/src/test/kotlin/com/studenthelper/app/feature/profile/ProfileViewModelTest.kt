@@ -1,22 +1,15 @@
 package com.studenthelper.app.feature.profile
 
+import android.content.Context
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.studenthelper.app.core.common.AppResult
-import com.studenthelper.app.core.data.ApplicationTrackerRepository
 import com.studenthelper.app.core.data.DocumentVaultRepository
-import com.studenthelper.app.core.data.RecruitmentRepository
-import com.studenthelper.app.core.data.StudentProfileRepository
-import com.studenthelper.app.core.model.ApplicationStatus
-import com.studenthelper.app.core.model.AuthorityCategory
+import com.studenthelper.app.core.datastore.ThemeMode
+import com.studenthelper.app.core.datastore.UserPreferences
+import com.studenthelper.app.core.datastore.UserPreferencesDataSource
 import com.studenthelper.app.core.model.DocumentCategory
 import com.studenthelper.app.core.model.DocumentVaultItem
-import com.studenthelper.app.core.model.EligibilityDecision
-import com.studenthelper.app.core.model.QualificationLevel
-import com.studenthelper.app.core.model.ReservationCategory
-import com.studenthelper.app.core.model.StudentProfile
-import com.studenthelper.app.core.model.SupportedLanguage
-import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -31,31 +24,16 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
-    private val profileRepo = mockk<StudentProfileRepository>(relaxed = true)
-    private val vaultRepo = mockk<DocumentVaultRepository>(relaxed = true)
-    private val trackerRepo = mockk<ApplicationTrackerRepository>(relaxed = true)
-    private val recruitmentRepo = mockk<RecruitmentRepository>()
+    private val dispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-        every { profileRepo.observeProfile() } returns flowOf(
-            StudentProfile(
-                fullName = "Aarav Sharma",
-                dateOfBirthIso = "2000-05-10",
-                domicileStateCode = "CG",
-                highestQualification = "Graduate",
-                category = ReservationCategory.OBC_NCL
-            )
-        )
-        every { vaultRepo.observeDocuments(any()) } returns flowOf(emptyList())
-        every { trackerRepo.observeTrackedApplications() } returns flowOf(emptyList())
-        every { recruitmentRepo.observeRecruitments(any()) } returns flowOf(emptyList())
+        Dispatchers.setMain(dispatcher)
     }
 
     @After
@@ -64,72 +42,38 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun `evaluateEligibility produces deterministic ELIGIBLE decision for qualifying profile`() = runTest {
-        val vm = ProfileViewModel(profileRepo, vaultRepo, trackerRepo, recruitmentRepo)
+    fun `filters local vault by category and updates offline theme and DPI settings`() = runTest {
+        val tempFilesDir = Files.createTempDirectory("profile_vm_test").toFile()
+        val ctx = mockk<Context>(relaxed = true)
+        every { ctx.filesDir } returns tempFilesDir
 
-        vm.uiState.test {
-            advanceUntilIdle()
-            val current = expectMostRecentItem()
-            vm.updateEligibilityForm {
-                it.copy(
-                    cutoffDateIso = "2026-08-01",
-                    minAgeInput = "18",
-                    maxAgeInput = "30",
-                    requiredLevel = QualificationLevel.GRADUATE,
-                    qualificationCompletedDateIso = "2022-06-01"
-                )
-            }
-            vm.evaluateEligibility(current.profile, null)
-            advanceUntilIdle()
-
-            val updated = expectMostRecentItem()
-            assertThat(updated.eligibilityResult).isNotNull()
-            assertThat(updated.eligibilityResult!!.decision).isEqualTo(EligibilityDecision.ELIGIBLE)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `importVaultDocument and saveProfile delegate to repositories and report status`() = runTest {
-        val savedItem = DocumentVaultItem(
-            id = "doc-1",
-            title = "Passport Photo",
-            category = DocumentCategory.PHOTOGRAPH,
-            mimeType = "image/jpeg",
-            sizeBytes = 4096,
-            encryptedFileName = "doc-1.enc",
-            createdAtEpochMs = 1L,
-            updatedAtEpochMs = 1L
+        val docs = listOf(
+            DocumentVaultItem("1", "Aadhaar", DocumentCategory.ID_PROOF, "image/jpeg", 1024L, "1.enc", 1L, 1L),
+            DocumentVaultItem("2", "Passport", DocumentCategory.PHOTO, "image/jpeg", 2048L, "2.enc", 2L, 2L)
         )
-        coEvery { vaultRepo.importDocument(any(), any(), any(), any()) } returns AppResult.Success(savedItem)
+        val vaultRepo = mockk<DocumentVaultRepository>(relaxed = true)
+        every { vaultRepo.observeDocuments(null) } returns flowOf(docs)
+        val prefs = mockk<UserPreferencesDataSource>(relaxed = true)
+        every { prefs.userPreferences } returns flowOf(UserPreferences())
 
-        val vm = ProfileViewModel(profileRepo, vaultRepo, trackerRepo, recruitmentRepo)
+        val vm = ProfileViewModel(ctx, vaultRepo, prefs, dispatcher)
+
         vm.uiState.test {
             advanceUntilIdle()
-            vm.importVaultDocument("Passport Photo", DocumentCategory.PHOTOGRAPH, "image/jpeg", byteArrayOf(1, 2, 3))
-            advanceUntilIdle()
-            assertThat(expectMostRecentItem().statusMessage).contains("Passport Photo")
+            assertThat(expectMostRecentItem().vaultDocuments).hasSize(2)
 
-            vm.saveProfile(
-                fullName = "Aarav",
-                dateOfBirthIso = "2000-05-10",
-                domicileStateCode = "CG",
-                preferredLanguage = SupportedLanguage.HINDI,
-                highestQualification = "Graduate",
-                qualificationsCsv = "B.Sc, PGDCA",
-                examInterests = listOf(AuthorityCategory.SSC),
-                category = ReservationCategory.OBC_NCL,
-                notificationsEnabled = true
-            )
+            vm.selectVaultCategory(DocumentCategory.ID_PROOF)
             advanceUntilIdle()
-            coVerify(exactly = 1) { profileRepo.saveProfile(match { it.qualifications == listOf("B.Sc", "PGDCA") }) }
+            assertThat(expectMostRecentItem().vaultDocuments.map { it.title }).containsExactly("Aadhaar")
 
-            vm.updateApplicationStatus("rec-1", ApplicationStatus.APPLIED)
-            vm.toggleChecklistItem("rec-1", "photo")
+            vm.setThemeMode(ThemeMode.DARK)
+            vm.setDefaultPrintDpi(600)
             advanceUntilIdle()
-            coVerify(exactly = 1) { trackerRepo.updateStatus("rec-1", ApplicationStatus.APPLIED) }
-            coVerify(exactly = 1) { trackerRepo.toggleChecklistItem("rec-1", "photo") }
+            coVerify { prefs.setThemeMode(ThemeMode.DARK) }
+            coVerify { prefs.setDefaultPrintDpi(600) }
             cancelAndIgnoreRemainingEvents()
         }
+
+        tempFilesDir.deleteRecursively()
     }
 }

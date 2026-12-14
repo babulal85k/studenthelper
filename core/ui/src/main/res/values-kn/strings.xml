@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">ಎಕ್ಸಾಮ್‌ಸಾಥಿ</string>
-    <string name="nav_home">ಮುಖಪುಟ</string>
-    <string name="nav_jobs">ಉದ್ಯೋಗಗಳು</string>
-    <string name="nav_camera">ಕ್ಯಾಮೆರಾ</string>
-    <string name="nav_tools">ಸಾಧನಗಳು</string>
-    <string name="nav_news">ಸುದ್ದಿ</string>
-    <string name="nav_profile">ಪ್ರೊಫೈಲ್</string>
-    <string name="onboarding_choose_language">ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="onboarding_choose_state">ರಾಜ್ಯ / ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="onboarding_continue">ಮುಂದುವರಿಸಿ</string>
-    <string name="onboarding_skip">ಈಗ ಬಿಟ್ಟುಬಿಡಿ</string>
+﻿<resources>
+    <string name="brand_name">à²Žà²•à³à²¸à²¾à²®à³â€Œà²¸à²¾à²¥à²¿</string>
+    <string name="nav_home">à²®à³à²–à²ªà³à²Ÿ</string>
+    <string name="nav_camera">à²•à³à²¯à²¾à²®à³†à²°à²¾</string>
+    <string name="nav_tools">à²¸à²¾à²§à²¨à²—à²³à³</string>
+    <string name="nav_profile">à²ªà³à²°à³Šà²«à³ˆà²²à³</string>
+    <string name="onboarding_choose_language">à²¨à²¿à²®à³à²® à²­à²¾à²·à³†à²¯à²¨à³à²¨à³ à²†à²¯à³à²•à³†à²®à²¾à²¡à²¿</string>
+    <string name="onboarding_continue">à²®à³à²‚à²¦à³à²µà²°à²¿à²¸à²¿</string>
 </resources>
+

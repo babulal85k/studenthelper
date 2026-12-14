@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -13,25 +15,43 @@ import javax.inject.Singleton
 
 @Database(
     entities = [
-        RecruitmentEntity::class,
-        SavedRecruitmentEntity::class,
-        NewsNoticeEntity::class,
-        DocumentVaultEntity::class,
-        ReminderEntity::class,
-        StudentProfileEntity::class,
-        RecruitmentDocumentSpecEntity::class
+        DocumentVaultEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class ExamSaathiDatabase : RoomDatabase() {
-    abstract fun recruitmentDao(): RecruitmentDao
-    abstract fun savedRecruitmentDao(): SavedRecruitmentDao
-    abstract fun newsNoticeDao(): NewsNoticeDao
     abstract fun documentVaultDao(): DocumentVaultDao
-    abstract fun reminderDao(): ReminderDao
-    abstract fun studentProfileDao(): StudentProfileDao
-    abstract fun recruitmentDocumentSpecDao(): RecruitmentDocumentSpecDao
+
+    companion object {
+        /**
+         * Safe non-destructive migration from v3 -> v4:
+         * Removes recruitment/news/reminder entities from the active Room schema while leaving
+         * the user's encrypted `document_vault` table completely intact and untouched.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `document_vault` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `mimeType` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `encryptedFileName` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_document_vault_category` ON `document_vault` (`category`)"
+                )
+            }
+        }
+    }
 }
 
 @Module
@@ -45,30 +65,9 @@ object DatabaseModule {
             ExamSaathiDatabase::class.java,
             "examsaathi_local.db"
         )
-            // Destructive fallback intentionally omitted so schema updates never wipe the user's
-            // encrypted Document Vault index, student profile, saved jobs, or reminders.
-            // Register explicit Migration(old, new) objects here whenever bumping @Database version.
+            .addMigrations(ExamSaathiDatabase.MIGRATION_3_4)
             .build()
 
     @Provides
-    fun provideRecruitmentDao(db: ExamSaathiDatabase): RecruitmentDao = db.recruitmentDao()
-
-    @Provides
-    fun provideSavedRecruitmentDao(db: ExamSaathiDatabase): SavedRecruitmentDao = db.savedRecruitmentDao()
-
-    @Provides
-    fun provideNewsNoticeDao(db: ExamSaathiDatabase): NewsNoticeDao = db.newsNoticeDao()
-
-    @Provides
     fun provideDocumentVaultDao(db: ExamSaathiDatabase): DocumentVaultDao = db.documentVaultDao()
-
-    @Provides
-    fun provideReminderDao(db: ExamSaathiDatabase): ReminderDao = db.reminderDao()
-
-    @Provides
-    fun provideStudentProfileDao(db: ExamSaathiDatabase): StudentProfileDao = db.studentProfileDao()
-
-    @Provides
-    fun provideRecruitmentDocumentSpecDao(db: ExamSaathiDatabase): RecruitmentDocumentSpecDao =
-        db.recruitmentDocumentSpecDao()
 }

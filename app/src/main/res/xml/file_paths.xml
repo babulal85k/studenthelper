@@ -6,4 +6,7 @@
     <files-path name="studio_exports" path="studio_exports/" />
     <files-path name="scanner_pages" path="scanner_pages/" />
     <files-path name="pdf_exports" path="pdf_exports/" />
+    <files-path name="photo_editor_exports" path="photo_editor_exports/" />
+    <files-path name="print_studio_exports" path="print_studio_exports/" />
+    <cache-path name="print_handoff" path="print_handoff/" />
 </paths>

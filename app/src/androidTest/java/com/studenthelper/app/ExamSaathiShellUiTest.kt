@@ -19,31 +19,25 @@ class ExamSaathiShellUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun onboardingScreenDisplaysAllPrimaryActionsAndHandlesContinue() {
+    fun onboardingScreenDisplaysOfflineUtilityActionsAndHandlesContinue() {
         var continued = false
         composeRule.setContent {
             ExamSaathiTheme {
                 OnboardingScreen(
                     uiState = OnboardingUiState(
-                        selectedLanguage = SupportedLanguage.ENGLISH,
-                        selectedStateCode = "IN"
+                        selectedLanguage = SupportedLanguage.ENGLISH
                     ),
-                    onSelectLanguage = {},
-                    onSelectState = {},
-                    onContinue = { continued = true },
-                    onSkip = {}
+                    onLanguageSelected = {},
+                    onContinue = { continued = true }
                 )
             }
         }
 
         composeRule.onNodeWithText("StudentHelper").assertIsDisplayed()
-        composeRule.onNodeWithText("Continue to StudentHelper")
+        composeRule.onNodeWithText("Get Started Offline")
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertTrue(continued)
-        composeRule.onNodeWithText("Skip for now")
-            .performScrollTo()
-            .assertIsDisplayed()
     }
 }

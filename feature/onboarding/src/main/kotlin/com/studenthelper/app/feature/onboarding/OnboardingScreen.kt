@@ -4,44 +4,31 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.studenthelper.app.core.model.IndianStatesRegistry
 import com.studenthelper.app.core.model.SupportedLanguage
-import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.StudentHelperLogoMark
-import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
 
 @Composable
 fun OnboardingRoute(
@@ -49,12 +36,15 @@ fun OnboardingRoute(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.isCompleted) {
+        if (uiState.isCompleted) onFinished()
+    }
+
     OnboardingScreen(
         uiState = uiState,
-        onSelectLanguage = viewModel::selectLanguage,
-        onSelectState = viewModel::selectState,
-        onContinue = { viewModel.completeOnboarding(onFinished) },
-        onSkip = { viewModel.skipOnboarding(onFinished) }
+        onLanguageSelected = viewModel::selectLanguage,
+        onContinue = viewModel::completeOnboarding
     )
 }
 
@@ -62,10 +52,8 @@ fun OnboardingRoute(
 @Composable
 fun OnboardingScreen(
     uiState: OnboardingUiState,
-    onSelectLanguage: (SupportedLanguage) -> Unit,
-    onSelectState: (String) -> Unit,
+    onLanguageSelected: (SupportedLanguage) -> Unit,
     onContinue: () -> Unit,
-    onSkip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -74,156 +62,75 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+            Spacer(modifier = Modifier.height(16.dp))
+            StudentHelperLogoMark(size = 76.dp)
+
+            Text(
+                text = "StudentHelper",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Standalone Offline Photo, Document & Print Utility",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StudentHelperLogoMark(
-                                size = 40.dp,
-                                inverted = true
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(CoreUiR.string.brand_name),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(CoreUiR.string.onboarding_title),
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(CoreUiR.string.onboarding_subtitle),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(CoreUiR.string.onboarding_choose_language),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.availableLanguages.forEach { language ->
-                            FilterChip(
-                                selected = language == uiState.selectedLanguage,
-                                onClick = { onSelectLanguage(language) },
-                                label = {
-                                    Text(
-                                        text = if (language == SupportedLanguage.ENGLISH) {
-                                            language.englishName
-                                        } else {
-                                            "${language.nativeName} (${language.englishName})"
-                                        }
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(CoreUiR.string.onboarding_choose_state),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.availableRegions.take(12).forEach { region ->
-                            FilterChip(
-                                selected = region.code == uiState.selectedStateCode,
-                                onClick = { onSelectState(region.code) },
-                                label = { Text(region.name) }
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(CoreUiR.string.onboarding_privacy_note),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Button(
-                        onClick = onContinue,
-                        enabled = !uiState.isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 320.dp)
-                    ) {
-                        Text(stringResource(CoreUiR.string.onboarding_continue))
-                    }
-                    TextButton(
-                        onClick = onSkip,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 320.dp)
-                    ) {
-                        Text(stringResource(CoreUiR.string.onboarding_skip))
+                    Text(
+                        text = "Private & 100% On-Device",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "• Edit photos with exact DPI, mm/in dimensions, and KB/MB limits\n• Arrange passport photos & Aadhaar/PAN ID cards for A4 or 4×6 glossy printing\n• Scan documents, build PDFs, and store files in your encrypted local vault\n• No backend server, no account required, no cloud uploads",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Choose App Language",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SupportedLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = uiState.selectedLanguage == lang,
+                            onClick = { onLanguageSelected(lang) },
+                            label = { Text(lang.nativeName) }
+                        )
                     }
                 }
             }
-        }
-    }
-}
 
-@Preview(showBackground = true)
-@Composable
-private fun OnboardingScreenPreview() {
-    ExamSaathiTheme {
-        OnboardingScreen(
-            uiState = OnboardingUiState(
-                selectedLanguage = SupportedLanguage.ENGLISH,
-                selectedStateCode = IndianStatesRegistry.CENTRAL.code
-            ),
-            onSelectLanguage = {},
-            onSelectState = {},
-            onContinue = {},
-            onSkip = {}
-        )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Get Started Offline")
+            }
+        }
     }
 }

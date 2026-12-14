@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">এক্সামসাথী</string>
-    <string name="nav_home">হোম</string>
-    <string name="nav_jobs">নিযুক্তি</string>
-    <string name="nav_camera">কেমেৰা</string>
-    <string name="nav_tools">টুলছ</string>
-    <string name="nav_news">বাতৰি</string>
-    <string name="nav_profile">প্ৰ’ফাইল</string>
-    <string name="onboarding_choose_language">আপোনাৰ ভাষা বাছনি কৰক</string>
-    <string name="onboarding_choose_state">ৰাজ্য / অঞ্চল বাছনি কৰক</string>
-    <string name="onboarding_continue">আগবাঢ়ক</string>
-    <string name="onboarding_skip">এতিয়া এৰাই চলক</string>
+﻿<resources>
+    <string name="brand_name">à¦à¦•à§à¦¸à¦¾à¦®à¦¸à¦¾à¦¥à§€</string>
+    <string name="nav_home">à¦¹à§‹à¦®</string>
+    <string name="nav_camera">à¦•à§‡à¦®à§‡à§°à¦¾</string>
+    <string name="nav_tools">à¦Ÿà§à¦²à¦›</string>
+    <string name="nav_profile">à¦ªà§à§°â€™à¦«à¦¾à¦‡à¦²</string>
+    <string name="onboarding_choose_language">à¦†à¦ªà§‹à¦¨à¦¾à§° à¦­à¦¾à¦·à¦¾ à¦¬à¦¾à¦›à¦¨à¦¿ à¦•à§°à¦•</string>
+    <string name="onboarding_continue">à¦†à¦—à¦¬à¦¾à¦¢à¦¼à¦•</string>
 </resources>
+

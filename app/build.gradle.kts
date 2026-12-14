@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -22,7 +21,7 @@ android {
     }
 
     androidResources {
-        // Keep only the 14 supported Indian languages + English; strip 70+ unused Play Services/AppCompat locales
+        // Keep only the 14 supported Indian languages + English
         localeFilters += setOf(
             "en", "hi", "mr", "gu", "pa", "bn", "or", "as", "ur", "ta", "te", "kn", "ml", "hne"
         )
@@ -31,7 +30,7 @@ android {
     packaging {
         resources {
             excludes += setOf(
-                // Unused BouncyCastle Post-Quantum Crypto tables pulled transitively by pdfbox-android (~4 MB compressed)
+                // Unused BouncyCastle Post-Quantum Crypto tables pulled transitively by pdfbox-android
                 "org/bouncycastle/pqc/**",
                 "META-INF/LICENSE*",
                 "META-INF/NOTICE*",
@@ -72,16 +71,12 @@ dependencies {
     implementation(project(":core:security"))
     implementation(project(":core:datastore"))
     implementation(project(":core:database"))
-    implementation(project(":core:network"))
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:home"))
     implementation(project(":feature:tools"))
-    implementation(project(":feature:jobs"))
     implementation(project(":feature:profile"))
-    implementation(project(":feature:news"))
-    implementation(project(":feature:assistant"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -97,17 +92,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.auth)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
-    implementation(libs.androidx.hilt.work)
-    ksp(libs.androidx.hilt.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

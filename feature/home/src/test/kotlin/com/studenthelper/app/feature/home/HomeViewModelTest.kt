@@ -2,13 +2,11 @@ package com.studenthelper.app.feature.home
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.studenthelper.app.core.common.AppResult
-import com.studenthelper.app.core.data.HomeDashboardFeed
-import com.studenthelper.app.core.data.HomeRepository
+import com.studenthelper.app.core.data.DocumentVaultRepository
 import com.studenthelper.app.core.datastore.UserPreferences
 import com.studenthelper.app.core.datastore.UserPreferencesDataSource
-import com.studenthelper.app.core.network.NetworkMonitor
-import io.mockk.coEvery
+import com.studenthelper.app.core.model.DocumentCategory
+import com.studenthelper.app.core.model.DocumentVaultItem
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -26,19 +24,11 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
-    private val homeRepository = mockk<HomeRepository>()
-    private val preferencesDataSource = mockk<UserPreferencesDataSource>()
-    private val networkMonitor = mockk<NetworkMonitor>()
+    private val dispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-        every { preferencesDataSource.userPreferences } returns flowOf(
-            UserPreferences(preferredStateCode = "CG")
-        )
-        every { networkMonitor.isOnline } returns flowOf(false)
-        every { homeRepository.observeDashboard("CG") } returns flowOf(HomeDashboardFeed())
+        Dispatchers.setMain(dispatcher)
     }
 
     @After
@@ -47,32 +37,32 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `init refresh sets offline and error message when backend unreachable`() = runTest {
-        coEvery { homeRepository.refreshDashboard(any()) } returns AppResult.Error("Network unavailable")
-        val viewModel = HomeViewModel(homeRepository, preferencesDataSource, networkMonitor)
+    fun `emits local encrypted vault count and default print DPI offline`() = runTest {
+        val vaultRepo = mockk<DocumentVaultRepository>()
+        val prefs = mockk<UserPreferencesDataSource>()
 
-        viewModel.uiState.test {
+        every { vaultRepo.observeDocuments(null) } returns flowOf(
+            listOf(
+                DocumentVaultItem(
+                    id = "doc-1",
+                    title = "Passport Photo",
+                    category = DocumentCategory.PHOTO,
+                    mimeType = "image/jpeg",
+                    sizeBytes = 42000L,
+                    encryptedFileName = "doc-1.enc",
+                    createdAtEpochMs = 1L,
+                    updatedAtEpochMs = 1L
+                )
+            )
+        )
+        every { prefs.userPreferences } returns flowOf(UserPreferences(defaultPrintDpi = 600))
+
+        val vm = HomeViewModel(vaultRepo, prefs)
+        vm.uiState.test {
             advanceUntilIdle()
-            val latest = expectMostRecentItem()
-            assertThat(latest.preferredStateCode).isEqualTo("CG")
-            assertThat(latest.isOnline).isFalse()
-            assertThat(latest.syncErrorMessage).isEqualTo("Network unavailable")
-            assertThat(latest.isRefreshing).isFalse()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `search query updates uiState immediately`() = runTest {
-        coEvery { homeRepository.refreshDashboard(any()) } returns AppResult.Success(Unit)
-        val viewModel = HomeViewModel(homeRepository, preferencesDataSource, networkMonitor)
-
-        viewModel.onSearchQueryChanged("SSC CGL")
-        viewModel.uiState.test {
-            advanceUntilIdle()
-            val latest = expectMostRecentItem()
-            assertThat(latest.searchQuery).isEqualTo("SSC CGL")
-            assertThat(latest.syncErrorMessage).isNull()
+            val state = expectMostRecentItem()
+            assertThat(state.vaultDocumentCount).isEqualTo(1)
+            assertThat(state.defaultPrintDpi).isEqualTo(600)
             cancelAndIgnoreRemainingEvents()
         }
     }

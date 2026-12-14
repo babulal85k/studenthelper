@@ -3,29 +3,76 @@ package com.studenthelper.app.feature.tools.photo
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.studenthelper.app.core.common.AppResult
-import com.studenthelper.app.core.data.RecruitmentSpecRepository
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
-import com.studenthelper.app.core.model.Recruitment
-import com.studenthelper.app.core.model.RecruitmentDocumentSpec
 import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class StudioOperatingMode(val label: String) {
     CUSTOM("Custom Specs"),
-    RECRUITMENT_PRESET("Recruitment Preset")
+    LOCAL_PRESET("Quick Presets")
+}
+
+data class LocalStudioPreset(
+    val id: String,
+    val label: String,
+    val widthPx: Int,
+    val heightPx: Int,
+    val minSizeKb: Int?,
+    val maxSizeKb: Int,
+    val format: ImageOutputFormat = ImageOutputFormat.JPEG,
+    val backgroundMode: BackgroundMode = BackgroundMode.ORIGINAL
+)
+
+object LocalStudioPresets {
+    val all: List<LocalStudioPreset> = listOf(
+        LocalStudioPreset(
+            id = "passport_standard",
+            label = "Passport Photo (200×230 px, 20-50 KB)",
+            widthPx = 200,
+            heightPx = 230,
+            minSizeKb = 20,
+            maxSizeKb = 50,
+            format = ImageOutputFormat.JPEG,
+            backgroundMode = BackgroundMode.SOLID_WHITE
+        ),
+        LocalStudioPreset(
+            id = "passport_300dpi",
+            label = "Passport High-Res (413×531 px, max 100 KB)",
+            widthPx = 413,
+            heightPx = 531,
+            minSizeKb = null,
+            maxSizeKb = 100,
+            format = ImageOutputFormat.JPEG,
+            backgroundMode = BackgroundMode.SOLID_WHITE
+        ),
+        LocalStudioPreset(
+            id = "signature_standard",
+            label = "Signature Strip (140×60 px, 10-20 KB)",
+            widthPx = 140,
+            heightPx = 60,
+            minSizeKb = 10,
+            maxSizeKb = 20,
+            format = ImageOutputFormat.JPEG,
+            backgroundMode = BackgroundMode.ORIGINAL
+        ),
+        LocalStudioPreset(
+            id = "id_card_scan",
+            label = "ID Card Scan (1012×638 px, max 200 KB)",
+            widthPx = 1012,
+            heightPx = 638,
+            minSizeKb = null,
+            maxSizeKb = 200,
+            format = ImageOutputFormat.JPEG,
+            backgroundMode = BackgroundMode.ORIGINAL
+        )
+    )
 }
 
 data class PhotoStudioUiState(
@@ -40,12 +87,8 @@ data class PhotoStudioUiState(
     val outputFileNameInput: String = "",
     val cropInsetHorizontal: Float = 0f,
     val cropInsetVertical: Float = 0f,
-    val availableRecruitments: List<Recruitment> = emptyList(),
-    val selectedRecruitmentId: String? = null,
-    val recruitmentSpecs: List<RecruitmentDocumentSpec> = emptyList(),
-    val selectedPresetSpecId: String? = null,
-    val isLoadingPresets: Boolean = false,
-    val presetError: String? = null,
+    val localPresets: List<LocalStudioPreset> = LocalStudioPresets.all,
+    val selectedPresetId: String? = null,
     val isProcessing: Boolean = false,
     val batchProgress: BatchProcessingProgress? = null,
     val latestOutput: ProcessedImageOutput? = null,
@@ -54,44 +97,22 @@ data class PhotoStudioUiState(
     val detectedImageTypeLabel: String? = null
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PhotoStudioViewModel @Inject constructor(
     private val imageEngine: ImageProcessingEngine,
     private val batchProcessor: BatchImageProcessor,
-    private val fileExporter: StudioFileExporter,
-    private val specRepository: RecruitmentSpecRepository
+    private val fileExporter: StudioFileExporter
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(PhotoStudioUiState(spec = ImageEditSpec(maxSizeKb = 50)))
-    private val selectedRecruitmentIdFlow = MutableStateFlow<String?>(null)
-
-    private val specsFlow = selectedRecruitmentIdFlow.flatMapLatest { recruitmentId ->
-        if (recruitmentId == null) flowOf(emptyList())
-        else specRepository.observeSpecsForRecruitment(recruitmentId)
-    }
-
-    val uiState: StateFlow<PhotoStudioUiState> = combine(
-        localState,
-        specRepository.observeVerifiedRecruitments(),
-        specsFlow
-    ) { state, recruitments, specs ->
-        state.copy(
-            availableRecruitments = recruitments,
-            recruitmentSpecs = specs
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = localState.value
-    )
+    val uiState: StateFlow<PhotoStudioUiState> = localState.asStateFlow()
 
     fun createCameraCaptureUri(): Uri = fileExporter.createTempCameraImageUri()
 
     fun getShareUri(output: ProcessedImageOutput): Uri = fileExporter.getShareUri(output.outputFile)
 
     fun setOperatingMode(mode: StudioOperatingMode) {
-        localState.update { it.copy(mode = mode, presetError = null) }
+        localState.update { it.copy(mode = mode) }
     }
 
     fun onImagesSelected(uris: List<Uri>) {
@@ -165,61 +186,23 @@ class PhotoStudioViewModel @Inject constructor(
         }
     }
 
-    fun selectRecruitment(recruitmentId: String) {
-        selectedRecruitmentIdFlow.value = recruitmentId
-        localState.update {
-            it.copy(
-                selectedRecruitmentId = recruitmentId,
-                selectedPresetSpecId = null,
-                isLoadingPresets = true,
-                presetError = null
-            )
-        }
-        viewModelScope.launch {
-            when (val result = specRepository.refreshSpecsForRecruitment(recruitmentId)) {
-                is AppResult.Success -> {
-                    localState.update { it.copy(isLoadingPresets = false, presetError = null) }
-                    result.data.firstOrNull()?.let(::applyRecruitmentSpec)
-                }
-                is AppResult.Error -> {
-                    localState.update {
-                        it.copy(isLoadingPresets = false, presetError = result.message)
-                    }
-                }
-                AppResult.Loading -> Unit
-            }
-        }
-    }
-
-    fun applyRecruitmentSpec(docSpec: RecruitmentDocumentSpec) {
-        val preferredFormat = docSpec.allowedFormats
-            .firstNotNullOfOrNull(ImageOutputFormat::fromBackendFormat)
-            ?: ImageOutputFormat.JPEG
-
-        val bg = when {
-            docSpec.backgroundRequirement?.contains("white", ignoreCase = true) == true ->
-                BackgroundMode.SOLID_WHITE
-            docSpec.backgroundRequirement?.contains("blue", ignoreCase = true) == true ->
-                BackgroundMode.SOLID_LIGHT_BLUE
-            else -> BackgroundMode.ORIGINAL
-        }
-
+    fun applyLocalPreset(preset: LocalStudioPreset) {
         localState.update { state ->
             state.copy(
-                selectedPresetSpecId = docSpec.id,
-                widthInput = docSpec.widthPx?.toString().orEmpty(),
-                heightInput = docSpec.heightPx?.toString().orEmpty(),
-                minKbInput = docSpec.minSizeKb?.toString().orEmpty(),
-                maxKbInput = docSpec.maxSizeKb?.toString().orEmpty(),
+                selectedPresetId = preset.id,
+                widthInput = preset.widthPx.toString(),
+                heightInput = preset.heightPx.toString(),
+                minKbInput = preset.minSizeKb?.toString().orEmpty(),
+                maxKbInput = preset.maxSizeKb.toString(),
                 sizeUnit = FileSizeUnit.KB,
                 spec = state.spec.copy(
-                    targetWidthPx = docSpec.widthPx,
-                    targetHeightPx = docSpec.heightPx,
-                    lockExactDimensions = docSpec.widthPx != null || docSpec.heightPx != null,
-                    minSizeKb = docSpec.minSizeKb,
-                    maxSizeKb = docSpec.maxSizeKb,
-                    format = preferredFormat,
-                    backgroundMode = bg
+                    targetWidthPx = preset.widthPx,
+                    targetHeightPx = preset.heightPx,
+                    lockExactDimensions = true,
+                    minSizeKb = preset.minSizeKb,
+                    maxSizeKb = preset.maxSizeKb,
+                    format = preset.format,
+                    backgroundMode = preset.backgroundMode
                 )
             )
         }

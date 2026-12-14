@@ -83,17 +83,13 @@ import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
 import com.studenthelper.app.core.ui.components.CropAspectOption
 import com.studenthelper.app.core.ui.components.CropBounds
-import com.studenthelper.app.core.ui.components.DriveUploadCandidate
-import com.studenthelper.app.core.ui.components.EmptyStateView
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
-import com.studenthelper.app.core.ui.components.GoogleDriveStorageDialog
 import com.studenthelper.app.core.ui.components.ImageCropDialog
 import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
 import com.studenthelper.app.core.ui.components.PhotoEnhancer
 import com.studenthelper.app.core.ui.components.SizeQuickPreset
 import com.studenthelper.app.core.ui.components.SmartCameraCaptureDialog
-import com.studenthelper.app.feature.tools.drive.GoogleDriveViewModel
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
 import android.graphics.Bitmap
@@ -125,17 +121,14 @@ private fun CropAspectOption.toAspectRatioPreset(): AspectRatioPreset = when (th
 fun PhotoStudioRoute(
     onBack: () -> Unit,
     initialImageUri: String? = null,
-    viewModel: PhotoStudioViewModel = hiltViewModel(),
-    driveViewModel: GoogleDriveViewModel = hiltViewModel()
+    viewModel: PhotoStudioViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val driveUiModel by driveViewModel.uiModel.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showSmartCamera by rememberSaveable { mutableStateOf(false) }
     var pendingCropUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var isRecroppingExisting by rememberSaveable { mutableStateOf(false) }
-    var driveUploadOutput by remember { mutableStateOf<ProcessedImageOutput?>(null) }
 
     LaunchedEffect(initialImageUri) {
         if (!initialImageUri.isNullOrBlank()) {
@@ -186,36 +179,6 @@ fun PhotoStudioRoute(
                 pendingCropUriString = capturedUri.toString()
             },
             onDismiss = { showSmartCamera = false }
-        )
-    }
-
-    driveUploadOutput?.let { output ->
-        val defaultName = FileSizeConverter.normalizeFileName(
-            rawName = uiState.outputFileNameInput.ifBlank { output.outputFile.nameWithoutExtension },
-            defaultExtension = output.format.extension
-        )
-        GoogleDriveStorageDialog(
-            uiModel = driveUiModel,
-            uploadCandidate = DriveUploadCandidate(
-                defaultFileName = defaultName,
-                mimeType = output.format.mimeType,
-                sizeBytes = output.sizeBytes
-            ),
-            onAccessTokenGranted = driveViewModel::onAccessTokenGranted,
-            onAuthError = driveViewModel::onAuthError,
-            onDisconnect = driveViewModel::disconnect,
-            onRefresh = driveViewModel::refresh,
-            onOpenFolder = driveViewModel::openFolder,
-            onNavigateUp = driveViewModel::navigateUp,
-            onCreateFolder = driveViewModel::createFolder,
-            onUploadToCurrentFolder = { desiredName ->
-                val finalName = FileSizeConverter.normalizeFileName(desiredName, output.format.extension)
-                driveViewModel.uploadFile(output.outputFile, finalName, output.format.mimeType)
-            },
-            onRenameItem = driveViewModel::renameItem,
-            onDeleteItem = driveViewModel::deleteItem,
-            onDownloadItem = { item, onReady -> driveViewModel.downloadFile(context, item, onReady) },
-            onDismiss = { driveUploadOutput = null }
         )
     }
 
@@ -342,8 +305,7 @@ fun PhotoStudioRoute(
                 pendingCropUriString = existing.toString()
             }
         },
-        onSelectRecruitment = viewModel::selectRecruitment,
-        onSelectPresetSpec = viewModel::applyRecruitmentSpec,
+        onSelectLocalPreset = viewModel::applyLocalPreset,
         onWidthChanged = viewModel::onWidthChanged,
         onHeightChanged = viewModel::onHeightChanged,
         onMinKbChanged = viewModel::onMinKbChanged,
@@ -367,7 +329,6 @@ fun PhotoStudioRoute(
         onSignatureThresholdChanged = viewModel::onSignatureThresholdChanged,
         onProcessClick = viewModel::processSelected,
         onSaveClick = viewModel::saveLatestToGallery,
-        onSaveToDriveClick = { output -> driveUploadOutput = output },
         onShareClick = { output ->
             val shareUri = viewModel.getShareUri(output)
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -391,8 +352,7 @@ fun PhotoStudioScreen(
     onPickFromFolder: () -> Unit,
     onPickBatchGallery: () -> Unit,
     onCropSelectedImage: () -> Unit,
-    onSelectRecruitment: (String) -> Unit,
-    onSelectPresetSpec: (com.studenthelper.app.core.model.RecruitmentDocumentSpec) -> Unit,
+    onSelectLocalPreset: (LocalStudioPreset) -> Unit,
     onWidthChanged: (String) -> Unit,
     onHeightChanged: (String) -> Unit,
     onMinKbChanged: (String) -> Unit,
@@ -416,7 +376,6 @@ fun PhotoStudioScreen(
     onSignatureThresholdChanged: (Int) -> Unit,
     onProcessClick: () -> Unit,
     onSaveClick: () -> Unit,
-    onSaveToDriveClick: (ProcessedImageOutput) -> Unit,
     onShareClick: (ProcessedImageOutput) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -587,54 +546,23 @@ fun PhotoStudioScreen(
                 }
             }
 
-            if (uiState.mode == StudioOperatingMode.RECRUITMENT_PRESET) {
+            if (uiState.mode == StudioOperatingMode.LOCAL_PRESET) {
                 Card(shape = MaterialTheme.shapes.medium) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Official Recruitment Preset", style = MaterialTheme.typography.titleMedium)
-                        if (uiState.availableRecruitments.isEmpty()) {
-                            EmptyStateView(
-                                title = "No synced recruitments cached",
-                                subtitle = "Refresh Home/Jobs when online to load official document requirements, or switch to Custom Specs."
-                            )
-                        } else {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                uiState.availableRecruitments.take(10).forEach { rec ->
-                                    FilterChip(
-                                        selected = rec.id == uiState.selectedRecruitmentId,
-                                        onClick = { onSelectRecruitment(rec.id) },
-                                        label = { Text("${rec.authorityCode}: ${rec.referenceNumber}") }
-                                    )
-                                }
-                            }
-                            if (uiState.isLoadingPresets) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            }
-                            if (uiState.presetError != null) {
-                                Text(
-                                    text = uiState.presetError,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium
+                        Text("Offline Quick Presets", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            uiState.localPresets.forEach { preset ->
+                                FilterChip(
+                                    selected = preset.id == uiState.selectedPresetId,
+                                    onClick = { onSelectLocalPreset(preset) },
+                                    label = { Text(preset.label) }
                                 )
-                            }
-                            if (uiState.recruitmentSpecs.isNotEmpty()) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    uiState.recruitmentSpecs.forEach { docSpec ->
-                                        FilterChip(
-                                            selected = docSpec.id == uiState.selectedPresetSpecId,
-                                            onClick = { onSelectPresetSpec(docSpec) },
-                                            label = { Text(docSpec.label) }
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -981,14 +909,6 @@ fun PhotoStudioScreen(
                                 Text("Share")
                             }
                         }
-                        OutlinedButton(
-                            onClick = { onSaveToDriveClick(output) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Save to Google Drive (Folder & Rename)")
-                        }
                     }
                 }
             }
@@ -1124,8 +1044,7 @@ private fun PhotoStudioPreview() {
             onPickFromFolder = {},
             onPickBatchGallery = {},
             onCropSelectedImage = {},
-            onSelectRecruitment = {},
-            onSelectPresetSpec = {},
+            onSelectLocalPreset = {},
             onWidthChanged = {},
             onHeightChanged = {},
             onMinKbChanged = {},
@@ -1149,7 +1068,6 @@ private fun PhotoStudioPreview() {
             onSignatureThresholdChanged = {},
             onProcessClick = {},
             onSaveClick = {},
-            onSaveToDriveClick = {},
             onShareClick = {}
         )
     }

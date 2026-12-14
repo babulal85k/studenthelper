@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,13 +26,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -70,17 +73,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.ui.components.CropAspectOption
 import com.studenthelper.app.core.ui.components.DetectedImageType
-import com.studenthelper.app.core.ui.components.DriveUploadCandidate
-import com.studenthelper.app.core.ui.components.GoogleDriveStorageDialog
 import com.studenthelper.app.core.ui.components.ImageCropDialog
 import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
 import com.studenthelper.app.core.ui.components.PhotoEnhancer
 import com.studenthelper.app.core.ui.components.SmartCameraView
-import com.studenthelper.app.feature.tools.drive.GoogleDriveViewModel
+import com.studenthelper.app.feature.tools.photoeditor.presentation.OpenImageDocumentContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,11 +102,12 @@ fun ToolsHubScreen(
     onOpenScanner: (initialImageUri: String?) -> Unit,
     onOpenPdfWorkstation: (initialImageUri: String?) -> Unit,
     modifier: Modifier = Modifier,
-    driveViewModel: GoogleDriveViewModel = hiltViewModel()
+    onOpenPhotoEditor: (initialImageUri: String?) -> Unit = {},
+    onOpenPrintStudio: (initialImageUri: String?) -> Unit = {},
+    onOpenIdCardStudio: (initialImageUri: String?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val driveUiModel by driveViewModel.uiModel.collectAsStateWithLifecycle()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -116,8 +117,6 @@ fun ToolsHubScreen(
     }
     var pendingCropUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var capturedResult by remember { mutableStateOf<CapturedQuickImage?>(null) }
-    var showDriveBrowser by remember { mutableStateOf(false) }
-    var pendingDriveUploadUri by remember { mutableStateOf<Uri?>(null) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -126,10 +125,11 @@ fun ToolsHubScreen(
     }
 
     val folderImagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            pendingCropUriString = uri.toString()
+        contract = OpenImageDocumentContract()
+    ) { result ->
+        if (result != null) {
+            OpenImageDocumentContract.retainPersistableReadPermissionIfGranted(context, result)
+            pendingCropUriString = result.uri.toString()
         }
     }
 
@@ -177,50 +177,22 @@ fun ToolsHubScreen(
         )
     }
 
-    if (showDriveBrowser || pendingDriveUploadUri != null) {
-        val uploadUri = pendingDriveUploadUri
-        val uploadSize = remember(uploadUri) {
-            if (uploadUri?.scheme == "file" && uploadUri.path != null) {
-                File(uploadUri.path!!).length()
-            } else {
-                0L
-            }
-        }
-        GoogleDriveStorageDialog(
-            uiModel = driveUiModel,
-            uploadCandidate = uploadUri?.let {
-                DriveUploadCandidate(
-                    defaultFileName = "StudentHelper_Photo_${System.currentTimeMillis()}.jpg",
-                    mimeType = "image/jpeg",
-                    sizeBytes = uploadSize
-                )
-            },
-            onAccessTokenGranted = driveViewModel::onAccessTokenGranted,
-            onAuthError = driveViewModel::onAuthError,
-            onDisconnect = driveViewModel::disconnect,
-            onRefresh = driveViewModel::refresh,
-            onOpenFolder = driveViewModel::openFolder,
-            onNavigateUp = driveViewModel::navigateUp,
-            onCreateFolder = driveViewModel::createFolder,
-            onUploadToCurrentFolder = { desiredName ->
-                val uri = uploadUri ?: return@GoogleDriveStorageDialog
-                val finalName = FileSizeConverter.normalizeFileName(desiredName, "jpg")
-                driveViewModel.uploadUri(context, uri, finalName, "image/jpeg")
-            },
-            onRenameItem = driveViewModel::renameItem,
-            onDeleteItem = driveViewModel::deleteItem,
-            onDownloadItem = { item, onReady -> driveViewModel.downloadFile(context, item, onReady) },
-            onDismiss = {
-                showDriveBrowser = false
-                pendingDriveUploadUri = null
-            }
-        )
-    }
-
-    // Post-capture handoff dialog: enhance live, then send to any tool, Drive, or share
+    // Post-capture handoff dialog: enhance live, then send to any offline tool or share
     capturedResult?.let { ready ->
         CapturedImageHandoffDialog(
             image = ready,
+            onOpenPhotoEditor = { finalUri ->
+                capturedResult = null
+                onOpenPhotoEditor(finalUri.toString())
+            },
+            onOpenPrintStudio = { finalUri ->
+                capturedResult = null
+                onOpenPrintStudio(finalUri.toString())
+            },
+            onOpenIdCardStudio = { finalUri ->
+                capturedResult = null
+                onOpenIdCardStudio(finalUri.toString())
+            },
             onOpenPhotoStudio = { finalUri ->
                 capturedResult = null
                 onOpenPhotoStudio(finalUri.toString())
@@ -232,10 +204,6 @@ fun ToolsHubScreen(
             onOpenPdfWorkstation = { finalUri ->
                 capturedResult = null
                 onOpenPdfWorkstation(finalUri.toString())
-            },
-            onSaveToDrive = { finalUri ->
-                capturedResult = null
-                pendingDriveUploadUri = finalUri
             },
             onShare = { finalUri ->
                 runCatching {
@@ -274,12 +242,12 @@ fun ToolsHubScreen(
                 .fillMaxWidth()
         ) {
             if (hasCameraPermission) {
-                if (pendingCropUriString == null && !showDriveBrowser && pendingDriveUploadUri == null) {
+                if (pendingCropUriString == null) {
                     SmartCameraView(
                         title = "Smart Camera",
                         applySystemBarsPadding = false,
                         onDismiss = null,
-                        onOpenGallery = { folderImagePicker.launch(arrayOf("image/*")) },
+                        onOpenGallery = { folderImagePicker.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES) },
                         onPhotoCaptured = { uri ->
                             pendingCropUriString = uri.toString()
                         },
@@ -292,7 +260,7 @@ fun ToolsHubScreen(
                         cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                     },
                     onPickFromFolder = {
-                        folderImagePicker.launch(arrayOf("image/*"))
+                        folderImagePicker.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES)
                     },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -308,9 +276,21 @@ fun ToolsHubScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                ToolDockButton(
+                    label = "Editor",
+                    icon = Icons.Outlined.Tune,
+                    onClick = { onOpenPhotoEditor(null) },
+                    modifier = Modifier.weight(1f)
+                )
+                ToolDockButton(
+                    label = "Print",
+                    icon = Icons.Outlined.Print,
+                    onClick = { onOpenPrintStudio(null) },
+                    modifier = Modifier.weight(1f)
+                )
                 ToolDockButton(
                     label = "Photo",
                     icon = Icons.Outlined.PhotoCamera,
@@ -330,9 +310,9 @@ fun ToolsHubScreen(
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "Drive",
-                    icon = Icons.Outlined.CloudUpload,
-                    onClick = { showDriveBrowser = true },
+                    label = "ID Card",
+                    icon = Icons.Outlined.Badge,
+                    onClick = { onOpenIdCardStudio(null) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -408,30 +388,37 @@ private fun ToolDockButton(
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
 private fun CapturedImageHandoffDialog(
     image: CapturedQuickImage,
+    onOpenPhotoEditor: (Uri) -> Unit,
+    onOpenPrintStudio: (Uri) -> Unit,
+    onOpenIdCardStudio: (Uri) -> Unit,
     onOpenPhotoStudio: (Uri) -> Unit,
     onOpenScanner: (Uri) -> Unit,
     onOpenPdfWorkstation: (Uri) -> Unit,
-    onSaveToDrive: (Uri) -> Unit,
     onShare: (Uri) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -543,6 +530,24 @@ private fun CapturedImageHandoffDialog(
                 }
 
                 Button(
+                    onClick = { resolveUriAndRun(onOpenPhotoEditor) },
+                    enabled = !isExportingEnhanced,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Pro Photo & Document Editor")
+                }
+                FilledTonalButton(
+                    onClick = { resolveUriAndRun(onOpenPrintStudio) },
+                    enabled = !isExportingEnhanced,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Passport Photo Print Studio")
+                }
+                FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenPhotoStudio) },
                     enabled = !isExportingEnhanced,
                     modifier = Modifier.fillMaxWidth()
@@ -570,13 +575,13 @@ private fun CapturedImageHandoffDialog(
                     Text("Enhance & OCR (Scanner)")
                 }
                 FilledTonalButton(
-                    onClick = { resolveUriAndRun(onSaveToDrive) },
+                    onClick = { resolveUriAndRun(onOpenIdCardStudio) },
                     enabled = !isExportingEnhanced,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save to Google Drive")
+                    Text("ID Card Print Studio (Aadhaar / PAN)")
                 }
                 OutlinedButton(
                     onClick = { resolveUriAndRun(onShare) },

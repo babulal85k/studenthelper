@@ -4,11 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,35 +29,34 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.studenthelper.app.core.model.SupportedLanguage
 import com.studenthelper.app.core.ui.R as CoreUiR
-import com.studenthelper.app.feature.assistant.AssistantRoute
 import com.studenthelper.app.feature.home.HomeRoute
-import com.studenthelper.app.feature.home.LiveRadarRoute
-import com.studenthelper.app.feature.jobs.JobsFeedRoute
-import com.studenthelper.app.feature.jobs.RecruitmentDetailRoute
-import com.studenthelper.app.feature.news.ExamCalendarRoute
-import com.studenthelper.app.feature.news.NewsRoute
 import com.studenthelper.app.feature.onboarding.OnboardingRoute
 import com.studenthelper.app.feature.profile.ProfileRoute
 import com.studenthelper.app.feature.tools.ToolsHubScreen
+import com.studenthelper.app.feature.tools.idcard.IdCardPrintStudioRoute
 import com.studenthelper.app.feature.tools.pdf.PdfWorkstationRoute
 import com.studenthelper.app.feature.tools.photo.PhotoStudioRoute
+import com.studenthelper.app.feature.tools.photoeditor.presentation.PhotoEditorRoute
+import com.studenthelper.app.feature.tools.printstudio.presentation.PrintStudioRoute
 import com.studenthelper.app.feature.tools.scanner.DocumentScannerRoute
 import kotlinx.serialization.Serializable
 
 sealed interface ExamSaathiRoute {
     @Serializable data object Onboarding : ExamSaathiRoute
     @Serializable data object Home : ExamSaathiRoute
-    @Serializable data class Jobs(val initialQuery: String = "") : ExamSaathiRoute
     @Serializable data object Tools : ExamSaathiRoute
-    @Serializable data object News : ExamSaathiRoute
-    @Serializable data object Profile : ExamSaathiRoute
+    @Serializable data object VaultSettings : ExamSaathiRoute
+    @Serializable data class PhotoEditor(val initialImageUri: String? = null) : ExamSaathiRoute
+    @Serializable data class PrintStudio(
+        val initialImageUri: String? = null,
+        val initialWidthMm: Double? = null,
+        val initialHeightMm: Double? = null,
+        val initialDpi: Int? = null
+    ) : ExamSaathiRoute
+    @Serializable data class IdCardPrintStudio(val initialImageUri: String? = null) : ExamSaathiRoute
     @Serializable data class PhotoStudio(val initialImageUri: String? = null) : ExamSaathiRoute
     @Serializable data class DocumentScanner(val initialImageUri: String? = null) : ExamSaathiRoute
     @Serializable data class PdfWorkstation(val initialImageUri: String? = null) : ExamSaathiRoute
-    @Serializable data object ExamCalendar : ExamSaathiRoute
-    @Serializable data object LiveRadar : ExamSaathiRoute
-    @Serializable data object Assistant : ExamSaathiRoute
-    @Serializable data class RecruitmentDetail(val recruitmentId: String) : ExamSaathiRoute
 }
 
 enum class TopLevelDestination(
@@ -68,10 +65,8 @@ enum class TopLevelDestination(
     val route: ExamSaathiRoute
 ) {
     HOME(CoreUiR.string.nav_home, Icons.Outlined.Home, ExamSaathiRoute.Home),
-    JOBS(CoreUiR.string.nav_jobs, Icons.Outlined.WorkOutline, ExamSaathiRoute.Jobs()),
     TOOLS(CoreUiR.string.nav_camera, Icons.Outlined.PhotoCamera, ExamSaathiRoute.Tools),
-    NEWS(CoreUiR.string.nav_news, Icons.Outlined.Newspaper, ExamSaathiRoute.News),
-    PROFILE(CoreUiR.string.nav_profile, Icons.Outlined.Person, ExamSaathiRoute.Profile)
+    VAULT(CoreUiR.string.nav_profile, Icons.Outlined.FolderSpecial, ExamSaathiRoute.VaultSettings)
 }
 
 @Composable
@@ -87,13 +82,10 @@ fun ExamSaathiNavHost(
 
     val showNavigationSuite = currentDestination?.let { dest ->
         dest.hasRoute<ExamSaathiRoute.Home>() ||
-            dest.hasRoute<ExamSaathiRoute.Jobs>() ||
             dest.hasRoute<ExamSaathiRoute.Tools>() ||
-            dest.hasRoute<ExamSaathiRoute.News>() ||
-            dest.hasRoute<ExamSaathiRoute.Profile>()
+            dest.hasRoute<ExamSaathiRoute.VaultSettings>()
     } ?: onboardingCompleted
 
-    // Remember initial startDestination so completing onboarding does not reset NavHost mid-navigation
     val startDestination: ExamSaathiRoute = remember {
         if (onboardingCompleted) ExamSaathiRoute.Home else ExamSaathiRoute.Onboarding
     }
@@ -106,26 +98,16 @@ fun ExamSaathiNavHost(
     }
 
     NavigationSuiteScaffold(
+        modifier = modifier.fillMaxSize(),
         layoutType = layoutType,
         navigationSuiteItems = {
             TopLevelDestination.entries.forEach { destination ->
-                val selected = currentDestination?.let { dest ->
-                    when (destination) {
-                        TopLevelDestination.HOME -> dest.hasRoute<ExamSaathiRoute.Home>()
-                        TopLevelDestination.JOBS -> dest.hasRoute<ExamSaathiRoute.Jobs>()
-                        TopLevelDestination.TOOLS -> dest.hasRoute<ExamSaathiRoute.Tools>()
-                        TopLevelDestination.NEWS -> dest.hasRoute<ExamSaathiRoute.News>()
-                        TopLevelDestination.PROFILE -> dest.hasRoute<ExamSaathiRoute.Profile>()
-                    }
-                } ?: false
+                val selected = when (destination) {
+                    TopLevelDestination.HOME -> currentDestination?.hasRoute<ExamSaathiRoute.Home>() == true
+                    TopLevelDestination.TOOLS -> currentDestination?.hasRoute<ExamSaathiRoute.Tools>() == true
+                    TopLevelDestination.VAULT -> currentDestination?.hasRoute<ExamSaathiRoute.VaultSettings>() == true
+                }
                 item(
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = stringResource(destination.labelRes)
-                        )
-                    },
-                    label = { Text(stringResource(destination.labelRes)) },
                     selected = selected,
                     onClick = {
                         navController.navigate(destination.route) {
@@ -135,12 +117,19 @@ fun ExamSaathiNavHost(
                             launchSingleTop = true
                             restoreState = true
                         }
-                    }
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = destination.icon,
+                            contentDescription = stringResource(destination.labelRes)
+                        )
+                    },
+                    label = { Text(text = stringResource(destination.labelRes)) }
                 )
             }
         }
     ) {
-        Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+        Scaffold { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -148,8 +137,7 @@ fun ExamSaathiNavHost(
             ) {
                 NavHost(
                     navController = navController,
-                    startDestination = startDestination,
-                    modifier = Modifier.fillMaxSize()
+                    startDestination = startDestination
                 ) {
                     composable<ExamSaathiRoute.Onboarding> {
                         OnboardingRoute(
@@ -164,28 +152,20 @@ fun ExamSaathiNavHost(
 
                     composable<ExamSaathiRoute.Home> {
                         HomeRoute(
-                            onSearchSubmit = { query ->
-                                navController.navigate(ExamSaathiRoute.Jobs(initialQuery = query))
-                            },
+                            onOpenPhotoEditor = { navController.navigate(ExamSaathiRoute.PhotoEditor()) },
+                            onOpenPrintStudio = { navController.navigate(ExamSaathiRoute.PrintStudio()) },
+                            onOpenIdCardStudio = { navController.navigate(ExamSaathiRoute.IdCardPrintStudio()) },
+                            onOpenScanner = { navController.navigate(ExamSaathiRoute.DocumentScanner()) },
+                            onOpenPdfWorkstation = { navController.navigate(ExamSaathiRoute.PdfWorkstation()) },
                             onOpenPhotoStudio = { navController.navigate(ExamSaathiRoute.PhotoStudio()) },
-                            onOpenPdfTools = { navController.navigate(ExamSaathiRoute.PdfWorkstation()) },
-                            onOpenAssistant = { navController.navigate(ExamSaathiRoute.Assistant) },
-                            onOpenJobs = { navController.navigate(ExamSaathiRoute.Jobs()) },
-                            onOpenRecruitmentDetail = { id ->
-                                navController.navigate(ExamSaathiRoute.RecruitmentDetail(id))
-                            },
-                            onOpenNews = { navController.navigate(ExamSaathiRoute.News) },
-                            onOpenCalendar = { navController.navigate(ExamSaathiRoute.ExamCalendar) },
-                            onOpenLiveRadar = { navController.navigate(ExamSaathiRoute.LiveRadar) }
-                        )
-                    }
-
-                    composable<ExamSaathiRoute.Jobs> { entry ->
-                        val args = entry.toRoute<ExamSaathiRoute.Jobs>()
-                        JobsFeedRoute(
-                            initialQuery = args.initialQuery,
-                            onOpenDetail = { id ->
-                                navController.navigate(ExamSaathiRoute.RecruitmentDetail(id))
+                            onOpenVaultAndSettings = {
+                                navController.navigate(ExamSaathiRoute.VaultSettings) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
                         )
                     }
@@ -194,6 +174,15 @@ fun ExamSaathiNavHost(
                         ToolsHubScreen(
                             onOpenPhotoStudio = { uri ->
                                 navController.navigate(ExamSaathiRoute.PhotoStudio(initialImageUri = uri))
+                            },
+                            onOpenPhotoEditor = { uri ->
+                                navController.navigate(ExamSaathiRoute.PhotoEditor(initialImageUri = uri))
+                            },
+                            onOpenPrintStudio = { uri ->
+                                navController.navigate(ExamSaathiRoute.PrintStudio(initialImageUri = uri))
+                            },
+                            onOpenIdCardStudio = { uri ->
+                                navController.navigate(ExamSaathiRoute.IdCardPrintStudio(initialImageUri = uri))
                             },
                             onOpenScanner = { uri ->
                                 navController.navigate(ExamSaathiRoute.DocumentScanner(initialImageUri = uri))
@@ -204,19 +193,47 @@ fun ExamSaathiNavHost(
                         )
                     }
 
-                    composable<ExamSaathiRoute.News> {
-                        NewsRoute(
-                            onOpenCalendar = { navController.navigate(ExamSaathiRoute.ExamCalendar) }
+                    composable<ExamSaathiRoute.VaultSettings> {
+                        ProfileRoute(
+                            selectedLanguage = selectedLanguage,
+                            onLanguageSelected = onLanguageSelected
                         )
                     }
 
-                    composable<ExamSaathiRoute.Profile> {
-                        ProfileRoute(
-                            selectedLanguage = selectedLanguage,
-                            onLanguageSelected = onLanguageSelected,
-                            onOpenRecruitment = { id ->
-                                navController.navigate(ExamSaathiRoute.RecruitmentDetail(id))
+                    composable<ExamSaathiRoute.PhotoEditor> { entry ->
+                        val args = entry.toRoute<ExamSaathiRoute.PhotoEditor>()
+                        PhotoEditorRoute(
+                            onBack = { navController.navigateUp() },
+                            initialImageUri = args.initialImageUri,
+                            onOpenInPrintStudio = { uri, wMm, hMm, dpi ->
+                                navController.navigate(
+                                    ExamSaathiRoute.PrintStudio(
+                                        initialImageUri = uri,
+                                        initialWidthMm = wMm,
+                                        initialHeightMm = hMm,
+                                        initialDpi = dpi
+                                    )
+                                )
                             }
+                        )
+                    }
+
+                    composable<ExamSaathiRoute.PrintStudio> { entry ->
+                        val args = entry.toRoute<ExamSaathiRoute.PrintStudio>()
+                        PrintStudioRoute(
+                            onBack = { navController.navigateUp() },
+                            initialImageUri = args.initialImageUri,
+                            initialWidthMm = args.initialWidthMm,
+                            initialHeightMm = args.initialHeightMm,
+                            initialDpi = args.initialDpi
+                        )
+                    }
+
+                    composable<ExamSaathiRoute.IdCardPrintStudio> { entry ->
+                        val args = entry.toRoute<ExamSaathiRoute.IdCardPrintStudio>()
+                        IdCardPrintStudioRoute(
+                            onBack = { navController.navigateUp() },
+                            initialImageUri = args.initialImageUri
                         )
                     }
 
@@ -232,7 +249,10 @@ fun ExamSaathiNavHost(
                         val args = entry.toRoute<ExamSaathiRoute.DocumentScanner>()
                         DocumentScannerRoute(
                             onBack = { navController.navigateUp() },
-                            initialImageUri = args.initialImageUri
+                            initialImageUri = args.initialImageUri,
+                            onOpenPrintStudio = { uri ->
+                                navController.navigate(ExamSaathiRoute.PrintStudio(initialImageUri = uri))
+                            }
                         )
                     }
 
@@ -241,33 +261,6 @@ fun ExamSaathiNavHost(
                         PdfWorkstationRoute(
                             onBack = { navController.navigateUp() },
                             initialImageUri = args.initialImageUri
-                        )
-                    }
-
-                    composable<ExamSaathiRoute.ExamCalendar> {
-                        ExamCalendarRoute(
-                            onBack = { navController.navigateUp() }
-                        )
-                    }
-
-                    composable<ExamSaathiRoute.LiveRadar> {
-                        LiveRadarRoute(
-                            onBack = { navController.navigateUp() }
-                        )
-                    }
-
-                    composable<ExamSaathiRoute.Assistant> {
-                        AssistantRoute(
-                            onBack = { navController.navigateUp() }
-                        )
-                    }
-
-                    composable<ExamSaathiRoute.RecruitmentDetail> { entry ->
-                        val args = entry.toRoute<ExamSaathiRoute.RecruitmentDetail>()
-                        RecruitmentDetailRoute(
-                            recruitmentId = args.recruitmentId,
-                            onBack = { navController.navigateUp() },
-                            onOpenPhotoStudio = { navController.navigate(ExamSaathiRoute.PhotoStudio()) }
                         )
                     }
                 }

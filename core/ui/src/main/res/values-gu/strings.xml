@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">એક્ઝામસાથી</string>
-    <string name="nav_home">હોમ</string>
-    <string name="nav_jobs">ભરતી</string>
-    <string name="nav_camera">કેમેરા</string>
-    <string name="nav_tools">ટૂલ્સ</string>
-    <string name="nav_news">સમાચાર</string>
-    <string name="nav_profile">પ્રોફાઇલ</string>
-    <string name="onboarding_choose_language">તમારી ભાષા પસંદ કરો</string>
-    <string name="onboarding_choose_state">પસંદગીનું રાજ્ય / પ્રદેશ પસંદ કરો</string>
-    <string name="onboarding_continue">આગળ વધો</string>
-    <string name="onboarding_skip">હમણાં છોડો</string>
+﻿<resources>
+    <string name="brand_name">àªàª•à«àªàª¾àª®àª¸àª¾àª¥à«€</string>
+    <string name="nav_home">àª¹à«‹àª®</string>
+    <string name="nav_camera">àª•à«‡àª®à«‡àª°àª¾</string>
+    <string name="nav_tools">àªŸà«‚àª²à«àª¸</string>
+    <string name="nav_profile">àªªà«àª°à«‹àª«àª¾àª‡àª²</string>
+    <string name="onboarding_choose_language">àª¤àª®àª¾àª°à«€ àª­àª¾àª·àª¾ àªªàª¸àª‚àª¦ àª•àª°à«‹</string>
+    <string name="onboarding_continue">àª†àª—àª³ àªµàª§à«‹</string>
 </resources>
+

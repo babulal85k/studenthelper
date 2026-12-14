@@ -165,6 +165,17 @@ class EncryptedDocumentVaultRepository internal constructor(
     }
 }
 
+private fun DocumentVaultEntity.toDomain(): DocumentVaultItem = DocumentVaultItem(
+    id = id,
+    title = title,
+    category = runCatching { DocumentCategory.valueOf(category) }.getOrDefault(DocumentCategory.OTHER),
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    encryptedFileName = encryptedFileName,
+    createdAtEpochMs = createdAtEpochMs,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DocumentVaultDataModule {

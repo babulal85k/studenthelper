@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">एग्ज़ामसाथी</string>
-    <string name="nav_home">घर</string>
-    <string name="nav_jobs">नौकरी</string>
-    <string name="nav_camera">कैमरा</string>
-    <string name="nav_tools">टूल</string>
-    <string name="nav_news">खबर</string>
-    <string name="nav_profile">प्रोफ़ाइल</string>
-    <string name="onboarding_choose_language">अपन भाषा चुनव</string>
-    <string name="onboarding_choose_state">राज्य या क्षेत्र चुनव</string>
-    <string name="onboarding_continue">आगू बढ़व</string>
-    <string name="onboarding_skip">अभी छोड़व</string>
+﻿<resources>
+    <string name="brand_name">à¤à¤—à¥à¤œà¤¼à¤¾à¤®à¤¸à¤¾à¤¥à¥€</string>
+    <string name="nav_home">à¤˜à¤°</string>
+    <string name="nav_camera">à¤•à¥ˆà¤®à¤°à¤¾</string>
+    <string name="nav_tools">à¤Ÿà¥‚à¤²</string>
+    <string name="nav_profile">à¤ªà¥à¤°à¥‹à¤«à¤¼à¤¾à¤‡à¤²</string>
+    <string name="onboarding_choose_language">à¤…à¤ªà¤¨ à¤­à¤¾à¤·à¤¾ à¤šà¥à¤¨à¤µ</string>
+    <string name="onboarding_continue">à¤†à¤—à¥‚ à¤¬à¤¢à¤¼à¤µ</string>
 </resources>
+

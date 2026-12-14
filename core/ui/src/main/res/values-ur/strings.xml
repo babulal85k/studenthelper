@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">ایگزام ساتھی</string>
-    <string name="nav_home">ہوم</string>
-    <string name="nav_jobs">ملازمتیں</string>
-    <string name="nav_camera">کیمرہ</string>
-    <string name="nav_tools">ٹولز</string>
-    <string name="nav_news">خبریں</string>
-    <string name="nav_profile">پروفائل</string>
-    <string name="onboarding_choose_language">اپنی زبان منتخب کریں</string>
-    <string name="onboarding_choose_state">ریاست یا علاقہ منتخب کریں</string>
-    <string name="onboarding_continue">جاری رکھیں</string>
-    <string name="onboarding_skip">ابھی چھوڑیں</string>
+﻿<resources>
+    <string name="brand_name">Ø§ÛŒÚ¯Ø²Ø§Ù… Ø³Ø§ØªÚ¾ÛŒ</string>
+    <string name="nav_home">ÛÙˆÙ…</string>
+    <string name="nav_camera">Ú©ÛŒÙ…Ø±Û</string>
+    <string name="nav_tools">Ù¹ÙˆÙ„Ø²</string>
+    <string name="nav_profile">Ù¾Ø±ÙˆÙØ§Ø¦Ù„</string>
+    <string name="onboarding_choose_language">Ø§Ù¾Ù†ÛŒ Ø²Ø¨Ø§Ù† Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº</string>
+    <string name="onboarding_continue">Ø¬Ø§Ø±ÛŒ Ø±Ú©Ú¾ÛŒÚº</string>
 </resources>
+

@@ -1,28 +1,22 @@
 package com.studenthelper.app.feature.profile
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studenthelper.app.core.common.AppResult
-import com.studenthelper.app.core.data.ApplicationTrackerRepository
+import com.studenthelper.app.core.common.IoDispatcher
 import com.studenthelper.app.core.data.DocumentVaultRepository
-import com.studenthelper.app.core.data.RecruitmentFilter
-import com.studenthelper.app.core.data.RecruitmentRepository
-import com.studenthelper.app.core.data.StudentProfileRepository
-import com.studenthelper.app.core.model.ApplicationStatus
-import com.studenthelper.app.core.model.AuthorityCategory
-import com.studenthelper.app.core.model.DeterministicEligibilityEngine
+import com.studenthelper.app.core.datastore.ThemeMode
+import com.studenthelper.app.core.datastore.UserPreferences
+import com.studenthelper.app.core.datastore.UserPreferencesDataSource
 import com.studenthelper.app.core.model.DocumentCategory
 import com.studenthelper.app.core.model.DocumentVaultItem
-import com.studenthelper.app.core.model.EligibilityInput
-import com.studenthelper.app.core.model.EligibilityResult
-import com.studenthelper.app.core.model.EligibilityRuleSet
-import com.studenthelper.app.core.model.QualificationLevel
-import com.studenthelper.app.core.model.Recruitment
-import com.studenthelper.app.core.model.ReservationCategory
-import com.studenthelper.app.core.model.StudentProfile
 import com.studenthelper.app.core.model.SupportedLanguage
-import com.studenthelper.app.core.model.TrackedApplication
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,155 +24,161 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import javax.inject.Inject
 
-enum class ProfileTab(val label: String) {
-    PROFILE("Profile"),
-    VAULT("Vault"),
-    ELIGIBILITY("Eligibility"),
-    TRACKER("Saved")
-}
-
-data class CustomEligibilityForm(
-    val selectedRecruitmentId: String? = null,
-    val cutoffDateIso: String = "2026-08-01",
-    val minAgeInput: String = "18",
-    val maxAgeInput: String = "30",
-    val requiredLevel: QualificationLevel = QualificationLevel.GRADUATE,
-    val subjectsInput: String = "",
-    val marksInput: String = "",
-    val minMarksInput: String = "",
-    val qualificationCompletedDateIso: String = "",
-    val experienceInput: String = "",
-    val minExperienceInput: String = ""
+data class LocalExportFileItem(
+    val file: File,
+    val sourceLabel: String,
+    val sizeBytes: Long,
+    val lastModifiedEpochMs: Long,
+    val mimeType: String
 )
 
-data class ProfileUiState(
-    val activeTab: ProfileTab = ProfileTab.PROFILE,
-    val profile: StudentProfile = StudentProfile(),
-    val documents: List<DocumentVaultItem> = emptyList(),
-    val selectedVaultCategory: DocumentCategory? = null,
-    val trackedApplications: List<TrackedApplication> = emptyList(),
-    val availableRecruitments: List<Recruitment> = emptyList(),
-    val eligibilityForm: CustomEligibilityForm = CustomEligibilityForm(),
-    val eligibilityResult: EligibilityResult? = null,
+data class VaultSettingsUiState(
+    val vaultDocuments: List<DocumentVaultItem> = emptyList(),
+    val selectedCategory: DocumentCategory? = null,
+    val printHistoryFiles: List<LocalExportFileItem> = emptyList(),
+    val preferences: UserPreferences = UserPreferences(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val profileRepository: StudentProfileRepository,
+    @param:ApplicationContext private val context: Context,
     private val vaultRepository: DocumentVaultRepository,
-    private val trackerRepository: ApplicationTrackerRepository,
-    recruitmentRepository: RecruitmentRepository
+    private val preferencesDataSource: UserPreferencesDataSource,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
-    private val activeTabFlow = MutableStateFlow(ProfileTab.PROFILE)
-    private val selectedVaultCategoryFlow = MutableStateFlow<DocumentCategory?>(null)
-    private val eligibilityFormFlow = MutableStateFlow(CustomEligibilityForm())
-    private val eligibilityResultFlow = MutableStateFlow<EligibilityResult?>(null)
-    private val statusMessageFlow = MutableStateFlow<String?>(null)
-    private val errorMessageFlow = MutableStateFlow<String?>(null)
+    private val localState = MutableStateFlow(LocalOverlay())
 
-    val uiState: StateFlow<ProfileUiState> = combine(
-        activeTabFlow,
-        profileRepository.observeProfile(),
+    val uiState: StateFlow<VaultSettingsUiState> = combine(
         vaultRepository.observeDocuments(),
-        selectedVaultCategoryFlow,
-        trackerRepository.observeTrackedApplications(),
-        recruitmentRepository.observeRecruitments(RecruitmentFilter()),
-        eligibilityFormFlow,
-        eligibilityResultFlow,
-        statusMessageFlow,
-        errorMessageFlow
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val allDocs = values[2] as List<DocumentVaultItem>
-        val selectedCat = values[3] as DocumentCategory?
-        val filteredDocs = if (selectedCat == null) allDocs else allDocs.filter { it.category == selectedCat }
+        preferencesDataSource.userPreferences,
+        localState
+    ) { docs, prefs, overlay ->
+        val filtered = if (overlay.selectedCategory == null) docs
+        else docs.filter { it.category == overlay.selectedCategory }
 
-        @Suppress("UNCHECKED_CAST")
-        ProfileUiState(
-            activeTab = values[0] as ProfileTab,
-            profile = values[1] as StudentProfile,
-            documents = filteredDocs,
-            selectedVaultCategory = selectedCat,
-            trackedApplications = values[4] as List<TrackedApplication>,
-            availableRecruitments = values[5] as List<Recruitment>,
-            eligibilityForm = values[6] as CustomEligibilityForm,
-            eligibilityResult = values[7] as EligibilityResult?,
-            statusMessage = values[8] as String?,
-            errorMessage = values[9] as String?
+        VaultSettingsUiState(
+            vaultDocuments = filtered,
+            selectedCategory = overlay.selectedCategory,
+            printHistoryFiles = overlay.printHistoryFiles,
+            preferences = prefs,
+            statusMessage = overlay.statusMessage,
+            errorMessage = overlay.errorMessage
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ProfileUiState()
+        initialValue = VaultSettingsUiState()
     )
 
-    fun selectTab(tab: ProfileTab) {
-        activeTabFlow.value = tab
-    }
-
-    fun clearMessages() {
-        statusMessageFlow.value = null
-        errorMessageFlow.value = null
-    }
-
-    fun saveProfile(
-        fullName: String,
-        dateOfBirthIso: String?,
-        domicileStateCode: String?,
-        preferredLanguage: SupportedLanguage,
-        highestQualification: String?,
-        qualificationsCsv: String,
-        examInterests: List<AuthorityCategory>,
-        category: ReservationCategory?,
-        notificationsEnabled: Boolean
-    ) {
-        viewModelScope.launch {
-            val qualifications = qualificationsCsv
-                .split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            val updated = StudentProfile(
-                fullName = fullName.trim(),
-                dateOfBirthIso = dateOfBirthIso?.trim()?.ifBlank { null },
-                domicileStateCode = domicileStateCode?.trim()?.ifBlank { null },
-                preferredLanguage = preferredLanguage,
-                highestQualification = highestQualification?.trim()?.ifBlank { null },
-                qualifications = qualifications,
-                examInterests = examInterests,
-                category = category,
-                notificationsEnabled = notificationsEnabled
-            )
-            profileRepository.saveProfile(updated)
-            errorMessageFlow.value = null
-            statusMessageFlow.value = "Profile saved locally on device."
-        }
+    init {
+        refreshPrintHistory()
     }
 
     fun selectVaultCategory(category: DocumentCategory?) {
-        selectedVaultCategoryFlow.value = category
+        localState.update { it.copy(selectedCategory = category) }
     }
 
-    fun importVaultDocument(
-        title: String,
-        category: DocumentCategory,
-        mimeType: String,
-        bytes: ByteArray
+    fun refreshPrintHistory() {
+        viewModelScope.launch {
+            val files = withContext(ioDispatcher) {
+                val roots = listOf(
+                    File(context.filesDir, "print_studio_exports") to "Print Studio",
+                    File(context.filesDir, "photo_editor_exports") to "Photo Editor",
+                    File(context.filesDir, "pdf_exports") to "PDF Tools",
+                    File(context.filesDir, "studio_exports") to "Photo Compressor"
+                )
+                roots.flatMap { (dir, label) ->
+                    dir.listFiles()?.filter { it.isFile && it.length() > 0 }?.map { f ->
+                        val mime = when (f.extension.lowercase()) {
+                            "pdf" -> "application/pdf"
+                            "png" -> "image/png"
+                            "webp" -> "image/webp"
+                            else -> "image/jpeg"
+                        }
+                        LocalExportFileItem(
+                            file = f,
+                            sourceLabel = label,
+                            sizeBytes = f.length(),
+                            lastModifiedEpochMs = f.lastModified(),
+                            mimeType = mime
+                        )
+                    }.orEmpty()
+                }.sortedByDescending { it.lastModifiedEpochMs }
+            }
+            localState.update { it.copy(printHistoryFiles = files) }
+        }
+    }
+
+    fun deleteExportHistoryFile(file: File) {
+        viewModelScope.launch {
+            withContext(ioDispatcher) {
+                if (file.exists()) file.delete()
+            }
+            refreshPrintHistory()
+            localState.update { it.copy(statusMessage = "Deleted ${file.name}.") }
+        }
+    }
+
+    fun importVaultDocumentFromUri(uri: Uri, category: DocumentCategory) {
+        viewModelScope.launch {
+            val loaded = withContext(ioDispatcher) {
+                runCatching {
+                    val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                    val name = resolveDisplayName(uri)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Cannot access selected file.")
+                    Triple(name, mime, bytes)
+                }
+            }
+            loaded.onFailure { err ->
+                localState.update {
+                    it.copy(errorMessage = err.localizedMessage ?: "Failed to read selected file.")
+                }
+                return@launch
+            }
+            val (name, mime, bytes) = loaded.getOrThrow()
+            when (val res = vaultRepository.importDocument(name, category, mime, bytes)) {
+                is AppResult.Success -> localState.update {
+                    it.copy(statusMessage = "Encrypted & saved '${res.data.title}' in local vault.", errorMessage = null)
+                }
+                is AppResult.Error -> localState.update {
+                    it.copy(errorMessage = res.message)
+                }
+                AppResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun decryptVaultItemToShareFile(
+        item: DocumentVaultItem,
+        onReady: (File, String) -> Unit
     ) {
         viewModelScope.launch {
-            when (val res = vaultRepository.importDocument(title, category, mimeType, bytes)) {
+            when (val res = vaultRepository.decryptDocument(item.id)) {
                 is AppResult.Success -> {
-                    errorMessageFlow.value = null
-                    statusMessageFlow.value = "Encrypted and stored '${res.data.title}' in local vault."
+                    val tempFile = withContext(ioDispatcher) {
+                        val ext = when {
+                            item.mimeType.contains("pdf") -> "pdf"
+                            item.mimeType.contains("png") -> "png"
+                            item.mimeType.contains("webp") -> "webp"
+                            else -> "jpg"
+                        }
+                        val dir = File(context.cacheDir, "print_handoff").apply { mkdirs() }
+                        val out = File(dir, "vault_${item.id.take(8)}.$ext")
+                        FileOutputStream(out).use { it.write(res.data) }
+                        out
+                    }
+                    onReady(tempFile, item.mimeType)
                 }
-                is AppResult.Error -> {
-                    statusMessageFlow.value = null
-                    errorMessageFlow.value = res.message
-                }
+                is AppResult.Error -> localState.update { it.copy(errorMessage = res.message) }
                 AppResult.Loading -> Unit
             }
         }
@@ -187,11 +187,8 @@ class ProfileViewModel @Inject constructor(
     fun renameVaultDocument(id: String, newTitle: String) {
         viewModelScope.launch {
             when (val res = vaultRepository.renameDocument(id, newTitle)) {
-                is AppResult.Success -> {
-                    errorMessageFlow.value = null
-                    statusMessageFlow.value = "Document renamed."
-                }
-                is AppResult.Error -> errorMessageFlow.value = res.message
+                is AppResult.Success -> localState.update { it.copy(statusMessage = "Renamed document.") }
+                is AppResult.Error -> localState.update { it.copy(errorMessage = res.message) }
                 AppResult.Loading -> Unit
             }
         }
@@ -200,89 +197,48 @@ class ProfileViewModel @Inject constructor(
     fun deleteVaultDocument(id: String) {
         viewModelScope.launch {
             when (val res = vaultRepository.deleteDocument(id)) {
-                is AppResult.Success -> {
-                    errorMessageFlow.value = null
-                    statusMessageFlow.value = "Encrypted file permanently deleted from device."
-                }
-                is AppResult.Error -> errorMessageFlow.value = res.message
+                is AppResult.Success -> localState.update { it.copy(statusMessage = "Removed from local vault.") }
+                is AppResult.Error -> localState.update { it.copy(errorMessage = res.message) }
                 AppResult.Loading -> Unit
             }
         }
     }
 
-    suspend fun decryptDocumentForExport(id: String): AppResult<ByteArray> =
-        vaultRepository.decryptDocument(id)
-
-    fun updateEligibilityForm(transform: (CustomEligibilityForm) -> CustomEligibilityForm) {
-        eligibilityFormFlow.update(transform)
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferencesDataSource.setThemeMode(mode) }
     }
 
-    fun evaluateEligibility(
-        profile: StudentProfile,
-        selectedRecruitment: Recruitment?
-    ) {
-        val form = eligibilityFormFlow.value
-        val subjects = form.subjectsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val input = EligibilityInput(
-            dateOfBirthIso = profile.dateOfBirthIso,
-            highestQualification = profile.highestQualification,
-            qualifications = profile.qualifications,
-            subjects = subjects,
-            marksPercentage = form.marksInput.toDoubleOrNull(),
-            qualificationCompletedDateIso = form.qualificationCompletedDateIso.trim().ifBlank { null },
-            category = profile.category,
-            domicileStateCode = profile.domicileStateCode,
-            experienceYears = form.experienceInput.toDoubleOrNull()
-        )
-
-        val rules = if (selectedRecruitment != null) {
-            DeterministicEligibilityEngine.ruleSetFromRecruitment(selectedRecruitment)
-        } else {
-            EligibilityRuleSet(
-                recruitmentId = "custom-check",
-                cutoffDateIso = form.cutoffDateIso.trim().ifBlank { null },
-                minAgeYears = form.minAgeInput.toIntOrNull(),
-                maxAgeYears = form.maxAgeInput.toIntOrNull(),
-                categoryAgeRelaxations = mapOf(
-                    ReservationCategory.OBC_NCL to 3,
-                    ReservationCategory.SC to 5,
-                    ReservationCategory.ST to 5,
-                    ReservationCategory.PWBD to 10,
-                    ReservationCategory.EX_SERVICEMEN to 5
-                ),
-                requiredQualificationLevel = form.requiredLevel,
-                minMarksPercentage = form.minMarksInput.toDoubleOrNull(),
-                minExperienceYears = form.minExperienceInput.toDoubleOrNull(),
-                qualificationCompletionCutoffIso = form.cutoffDateIso.trim().ifBlank { null }
-            )
-        }
-
-        eligibilityResultFlow.value = DeterministicEligibilityEngine.evaluate(input, rules)
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { preferencesDataSource.setDynamicColor(enabled) }
     }
 
-    fun updateApplicationStatus(recruitmentId: String, status: ApplicationStatus) {
-        viewModelScope.launch {
-            trackerRepository.updateStatus(recruitmentId, status)
-        }
+    fun setDefaultPrintDpi(dpi: Int) {
+        viewModelScope.launch { preferencesDataSource.setDefaultPrintDpi(dpi) }
     }
 
-    fun toggleChecklistItem(recruitmentId: String, itemId: String) {
-        viewModelScope.launch {
-            trackerRepository.toggleChecklistItem(recruitmentId, itemId)
-        }
+    fun setLanguage(language: SupportedLanguage) {
+        viewModelScope.launch { preferencesDataSource.setLanguage(language) }
     }
 
-    fun updateApplicationNotes(recruitmentId: String, notes: String?) {
-        viewModelScope.launch {
-            trackerRepository.updateNotes(recruitmentId, notes)
-            statusMessageFlow.value = "Application note saved."
-        }
+    fun clearBanner() {
+        localState.update { it.copy(statusMessage = null, errorMessage = null) }
     }
 
-    fun removeTrackedApplication(recruitmentId: String) {
-        viewModelScope.launch {
-            trackerRepository.removeTrackedApplication(recruitmentId)
-            statusMessageFlow.value = "Removed from saved tracker."
-        }
+    private fun resolveDisplayName(uri: Uri): String {
+        val queried = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+        }.getOrNull()
+        return queried?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            ?: "Document_${System.currentTimeMillis()}"
     }
+
+    private data class LocalOverlay(
+        val selectedCategory: DocumentCategory? = null,
+        val printHistoryFiles: List<LocalExportFileItem> = emptyList(),
+        val statusMessage: String? = null,
+        val errorMessage: String? = null
+    )
 }

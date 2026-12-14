@@ -1,4 +1,4 @@
-name: ExamSaathi CI
+name: StudentHelper Android CI
 
 on:
   push:
@@ -16,48 +16,5 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Run Android unit tests and debug APK build
-        run: ./gradlew :app:testDebugUnitTest :core:model:test :core:common:testDebugUnitTest :app:assembleDebug
-
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install, generate Prisma client, test, and build backend
-        working-directory: backend
-        run: |
-          npm install
-          npx prisma generate
-          npm test
-          npm run build
-
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Typecheck and build web
-        working-directory: web
-        run: |
-          npm install
-          npm run typecheck
-          npm run build
-
-  admin:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Typecheck and build admin
-        working-directory: admin
-        run: |
-          npm install
-          npm run typecheck
-          npm run build
+      - name: Run unit tests and assemble Debug APK
+        run: ./gradlew testDebugUnitTest :core:model:test :app:assembleDebug

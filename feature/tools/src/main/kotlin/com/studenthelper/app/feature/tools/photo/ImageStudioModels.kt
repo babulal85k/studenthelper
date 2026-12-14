@@ -14,7 +14,7 @@ enum class ImageOutputFormat(
     WEBP("webp", "image/webp", "WebP", true);
 
     companion object {
-        fun fromBackendFormat(value: String): ImageOutputFormat? = when (value.trim().uppercase()) {
+        fun fromFormatName(value: String): ImageOutputFormat? = when (value.trim().uppercase()) {
             "JPG", "JPEG" -> JPEG
             "PNG" -> PNG
             "WEBP" -> WEBP

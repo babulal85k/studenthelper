@@ -20,13 +20,11 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
-    private val preferencesDataSource = mockk<UserPreferencesDataSource>(relaxed = true)
-    private val localeSwitcher = mockk<LocaleSwitcher>(relaxed = true)
+    private val dispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
+        Dispatchers.setMain(dispatcher)
     }
 
     @After
@@ -35,28 +33,18 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `selecting language updates state and calls LocaleSwitcher`() = runTest {
-        val viewModel = OnboardingViewModel(preferencesDataSource, localeSwitcher)
-        viewModel.selectLanguage(SupportedLanguage.HINDI)
+    fun `completes offline onboarding and saves selected language`() = runTest {
+        val prefs = mockk<UserPreferencesDataSource>(relaxed = true)
+        val localeSwitcher = mockk<LocaleSwitcher>(relaxed = true)
+        val vm = OnboardingViewModel(prefs, localeSwitcher)
+
+        vm.selectLanguage(SupportedLanguage.HINDI)
+        vm.completeOnboarding()
         advanceUntilIdle()
 
-        assertThat(viewModel.uiState.value.selectedLanguage).isEqualTo(SupportedLanguage.HINDI)
-        coVerify { localeSwitcher.setAppLanguage(SupportedLanguage.HINDI) }
-    }
-
-    @Test
-    fun `completing onboarding saves state, language, and onboarding flag`() = runTest {
-        val viewModel = OnboardingViewModel(preferencesDataSource, localeSwitcher)
-        var finished = false
-
-        viewModel.selectLanguage(SupportedLanguage.MARATHI)
-        viewModel.selectState("MH")
-        viewModel.completeOnboarding { finished = true }
-        advanceUntilIdle()
-
-        assertThat(finished).isTrue()
-        coVerify { localeSwitcher.setAppLanguage(SupportedLanguage.MARATHI) }
-        coVerify { preferencesDataSource.setPreferredState("MH") }
-        coVerify { preferencesDataSource.setOnboardingCompleted(true) }
+        assertThat(vm.uiState.value.selectedLanguage).isEqualTo(SupportedLanguage.HINDI)
+        assertThat(vm.uiState.value.isCompleted).isTrue()
+        coVerify { prefs.setLanguage(SupportedLanguage.HINDI) }
+        coVerify { prefs.setOnboardingCompleted(true) }
     }
 }

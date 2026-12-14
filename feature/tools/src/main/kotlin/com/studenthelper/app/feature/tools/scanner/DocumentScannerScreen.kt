@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Button
@@ -113,14 +114,11 @@ import com.studenthelper.app.core.ui.components.CameraFrameQualityEngine
 import com.studenthelper.app.core.ui.components.CameraQualityHudOverlay
 import com.studenthelper.app.core.ui.components.CameraQualityState
 import com.studenthelper.app.core.ui.components.CropAspectOption
-import com.studenthelper.app.core.ui.components.DriveUploadCandidate
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
-import com.studenthelper.app.core.ui.components.GoogleDriveStorageDialog
 import com.studenthelper.app.core.ui.components.ImageCropDialog
 import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
-import com.studenthelper.app.feature.tools.drive.GoogleDriveViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -145,15 +143,13 @@ private sealed interface PendingScannerCrop {
 fun DocumentScannerRoute(
     onBack: () -> Unit,
     initialImageUri: String? = null,
-    viewModel: DocumentScannerViewModel = hiltViewModel(),
-    driveViewModel: GoogleDriveViewModel = hiltViewModel()
+    onOpenPrintStudio: (initialImageUri: String) -> Unit = {},
+    viewModel: DocumentScannerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val driveUiModel by driveViewModel.uiModel.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    var driveUploadFile by remember { mutableStateOf<Pair<File, String>?>(null) }
 
     LaunchedEffect(initialImageUri) {
         if (!initialImageUri.isNullOrBlank()) {
@@ -246,36 +242,6 @@ fun DocumentScannerRoute(
         )
     }
 
-    driveUploadFile?.let { (file, mime) ->
-        val ext = if (mime == "application/pdf") "pdf" else "jpg"
-        GoogleDriveStorageDialog(
-            uiModel = driveUiModel,
-            uploadCandidate = DriveUploadCandidate(
-                defaultFileName = FileSizeConverter.normalizeFileName(
-                    rawName = uiState.exportFileName.ifBlank { file.nameWithoutExtension },
-                    defaultExtension = ext
-                ),
-                mimeType = mime,
-                sizeBytes = file.length()
-            ),
-            onAccessTokenGranted = driveViewModel::onAccessTokenGranted,
-            onAuthError = driveViewModel::onAuthError,
-            onDisconnect = driveViewModel::disconnect,
-            onRefresh = driveViewModel::refresh,
-            onOpenFolder = driveViewModel::openFolder,
-            onNavigateUp = driveViewModel::navigateUp,
-            onCreateFolder = driveViewModel::createFolder,
-            onUploadToCurrentFolder = { desiredName ->
-                val finalName = FileSizeConverter.normalizeFileName(desiredName, ext)
-                driveViewModel.uploadFile(file, finalName, mime)
-            },
-            onRenameItem = driveViewModel::renameItem,
-            onDeleteItem = driveViewModel::deleteItem,
-            onDownloadItem = { item, onReady -> driveViewModel.downloadFile(context, item, onReady) },
-            onDismiss = { driveUploadFile = null }
-        )
-    }
-
     DocumentScannerScreen(
         uiState = uiState,
         hasCameraPermission = hasCameraPermission,
@@ -329,7 +295,9 @@ fun DocumentScannerRoute(
         onTargetSizeUnitChanged = viewModel::onTargetSizeUnitChanged,
         onExportPdf = viewModel::exportAllAsPdf,
         onExportJpg = viewModel::exportActivePageAsJpg,
-        onSaveToDrive = { file, mime -> driveUploadFile = file to mime },
+        onOpenInPrintStudio = { file ->
+            onOpenPrintStudio(Uri.fromFile(file).toString())
+        },
         onShareExported = { file, mime ->
             val shareUri = viewModel.getShareUri(file)
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -368,7 +336,7 @@ fun DocumentScannerScreen(
     onTargetSizeUnitChanged: (FileSizeUnit) -> Unit,
     onExportPdf: () -> Unit,
     onExportJpg: () -> Unit,
-    onSaveToDrive: (File, String) -> Unit,
+    onOpenInPrintStudio: (File) -> Unit = {},
     onShareExported: (File, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -736,6 +704,15 @@ fun DocumentScannerScreen(
                                     Text("Export JPG")
                                 }
                             }
+                            OutlinedButton(
+                                onClick = { onOpenInPrintStudio(activePage.processedImageFile) },
+                                enabled = !uiState.isBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Open Page in Passport Photo Print Studio")
+                            }
                         }
                     }
                 }
@@ -770,26 +747,13 @@ fun DocumentScannerScreen(
             }
 
             uiState.exportedFile?.let { file ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Button(
+                    onClick = { onShareExported(file, uiState.exportedMimeType) },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(
-                        onClick = { onSaveToDrive(file, uiState.exportedMimeType) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save to Drive")
-                    }
-                    OutlinedButton(
-                        onClick = { onShareExported(file, uiState.exportedMimeType) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share")
-                    }
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share Exported File")
                 }
             }
         }
@@ -1143,7 +1107,6 @@ private fun DocumentScannerPreview() {
             onTargetSizeUnitChanged = {},
             onExportPdf = {},
             onExportJpg = {},
-            onSaveToDrive = { _, _ -> },
             onShareExported = { _, _ -> }
         )
     }

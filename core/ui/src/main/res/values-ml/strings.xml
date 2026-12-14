@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">എക്സാംസാഥി</string>
-    <string name="nav_home">ഹോം</string>
-    <string name="nav_jobs">തൊഴിലുകൾ</string>
-    <string name="nav_camera">ക്യാമറ</string>
-    <string name="nav_tools">ടൂളുകൾ</string>
-    <string name="nav_news">വാർത്തകൾ</string>
-    <string name="nav_profile">പ്രൊഫൈൽ</string>
-    <string name="onboarding_choose_language">നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക</string>
-    <string name="onboarding_choose_state">സംസ്ഥാനം / പ്രദേശം തിരഞ്ഞെടുക്കുക</string>
-    <string name="onboarding_continue">തുടരുക</string>
-    <string name="onboarding_skip">ഇപ്പോൾ ഒഴിവാക്കുക</string>
+﻿<resources>
+    <string name="brand_name">à´Žà´•àµà´¸à´¾à´‚à´¸à´¾à´¥à´¿</string>
+    <string name="nav_home">à´¹àµ‹à´‚</string>
+    <string name="nav_camera">à´•àµà´¯à´¾à´®à´±</string>
+    <string name="nav_tools">à´Ÿàµ‚à´³àµà´•àµ¾</string>
+    <string name="nav_profile">à´ªàµà´°àµŠà´«àµˆàµ½</string>
+    <string name="onboarding_choose_language">à´¨à´¿à´™àµà´™à´³àµà´Ÿàµ† à´­à´¾à´· à´¤à´¿à´°à´žàµà´žàµ†à´Ÿàµà´•àµà´•àµà´•</string>
+    <string name="onboarding_continue">à´¤àµà´Ÿà´°àµà´•</string>
 </resources>
+

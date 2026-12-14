@@ -77,15 +77,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
 import com.studenthelper.app.core.ui.components.CropAspectOption
-import com.studenthelper.app.core.ui.components.DriveUploadCandidate
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
-import com.studenthelper.app.core.ui.components.GoogleDriveStorageDialog
 import com.studenthelper.app.core.ui.components.ImageCropDialog
 import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.components.SmartCameraCaptureDialog
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
-import com.studenthelper.app.feature.tools.drive.GoogleDriveViewModel
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -101,14 +98,11 @@ private sealed interface PendingPdfImageCrop {
 fun PdfWorkstationRoute(
     onBack: () -> Unit,
     initialImageUri: String? = null,
-    viewModel: PdfWorkstationViewModel = hiltViewModel(),
-    driveViewModel: GoogleDriveViewModel = hiltViewModel()
+    viewModel: PdfWorkstationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val driveUiModel by driveViewModel.uiModel.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var driveUploadFile by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(initialImageUri) {
         if (!initialImageUri.isNullOrBlank()) {
@@ -165,41 +159,6 @@ fun PdfWorkstationRoute(
                 pendingCrop = PendingPdfImageCrop.NewSingleImage(capturedUri)
             },
             onDismiss = { showSmartCamera = false }
-        )
-    }
-
-    driveUploadFile?.let { file ->
-        val mime = when {
-            file.extension.equals("jpg", true) -> "image/jpeg"
-            file.extension.equals("png", true) -> "image/png"
-            else -> "application/pdf"
-        }
-        val ext = file.extension.ifBlank { "pdf" }
-        GoogleDriveStorageDialog(
-            uiModel = driveUiModel,
-            uploadCandidate = DriveUploadCandidate(
-                defaultFileName = FileSizeConverter.normalizeFileName(
-                    rawName = uiState.outputFileName.ifBlank { file.nameWithoutExtension },
-                    defaultExtension = ext
-                ),
-                mimeType = mime,
-                sizeBytes = file.length()
-            ),
-            onAccessTokenGranted = driveViewModel::onAccessTokenGranted,
-            onAuthError = driveViewModel::onAuthError,
-            onDisconnect = driveViewModel::disconnect,
-            onRefresh = driveViewModel::refresh,
-            onOpenFolder = driveViewModel::openFolder,
-            onNavigateUp = driveViewModel::navigateUp,
-            onCreateFolder = driveViewModel::createFolder,
-            onUploadToCurrentFolder = { desiredName ->
-                val finalName = FileSizeConverter.normalizeFileName(desiredName, ext)
-                driveViewModel.uploadFile(file, finalName, mime)
-            },
-            onRenameItem = driveViewModel::renameItem,
-            onDeleteItem = driveViewModel::deleteItem,
-            onDownloadItem = { item, onReady -> driveViewModel.downloadFile(context, item, onReady) },
-            onDismiss = { driveUploadFile = null }
         )
     }
 
@@ -291,7 +250,6 @@ fun PdfWorkstationRoute(
         onAdjustPageSize = viewModel::adjustPageSize,
         onAddPageNumbers = viewModel::addPageNumbers,
         onSaveDownloads = viewModel::saveLastResultToDownloads,
-        onSaveToDrive = { file -> driveUploadFile = file },
         onShareFile = { file ->
             val mime = when {
                 file.extension.equals("jpg", true) -> "image/jpeg"
@@ -340,7 +298,6 @@ fun PdfWorkstationScreen(
     onAdjustPageSize: () -> Unit,
     onAddPageNumbers: () -> Unit,
     onSaveDownloads: () -> Unit,
-    onSaveToDrive: (File) -> Unit,
     onShareFile: (File) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -625,7 +582,7 @@ fun PdfWorkstationScreen(
                                 value = uiState.outputFileName,
                                 onValueChange = onOutputFileNameChanged,
                                 label = { Text("Output File Name (optional)") },
-                                placeholder = { Text("e.g. Admit_Card_Compressed") },
+                                placeholder = { Text("e.g. Marksheet_Compressed") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -815,16 +772,6 @@ fun PdfWorkstationScreen(
                                     Text("Share")
                                 }
                             }
-                            result.outputFiles.firstOrNull()?.let { firstFile ->
-                                OutlinedButton(
-                                    onClick = { onSaveToDrive(firstFile) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Save to Google Drive (Folder & Rename)")
-                                }
-                            }
                         }
                     }
                 }
@@ -890,7 +837,6 @@ private fun PdfWorkstationPreview() {
             onAdjustPageSize = {},
             onAddPageNumbers = {},
             onSaveDownloads = {},
-            onSaveToDrive = {},
             onShareFile = {}
         )
     }

@@ -1,13 +1,10 @@
-<resources>
-    <string name="brand_name">ਐਗਜ਼ਾਮਸਾਥੀ</string>
-    <string name="nav_home">ਹੋਮ</string>
-    <string name="nav_jobs">ਨੌਕਰੀਆਂ</string>
-    <string name="nav_camera">ਕੈਮਰਾ</string>
-    <string name="nav_tools">ਟੂਲਜ਼</string>
-    <string name="nav_news">ਖ਼ਬਰਾਂ</string>
-    <string name="nav_profile">ਪ੍ਰੋਫ਼ਾਈਲ</string>
-    <string name="onboarding_choose_language">ਆਪਣੀ ਭਾਸ਼ਾ ਚੁਣੋ</string>
-    <string name="onboarding_choose_state">ਰਾਜ ਜਾਂ ਖੇਤਰ ਚੁਣੋ</string>
-    <string name="onboarding_continue">ਅੱਗੇ ਵਧੋ</string>
-    <string name="onboarding_skip">ਹੁਣੇ ਛੱਡੋ</string>
+﻿<resources>
+    <string name="brand_name">à¨à¨—à¨œà¨¼à¨¾à¨®à¨¸à¨¾à¨¥à©€</string>
+    <string name="nav_home">à¨¹à©‹à¨®</string>
+    <string name="nav_camera">à¨•à©ˆà¨®à¨°à¨¾</string>
+    <string name="nav_tools">à¨Ÿà©‚à¨²à¨œà¨¼</string>
+    <string name="nav_profile">à¨ªà©à¨°à©‹à¨«à¨¼à¨¾à¨ˆà¨²</string>
+    <string name="onboarding_choose_language">à¨†à¨ªà¨£à©€ à¨­à¨¾à¨¸à¨¼à¨¾ à¨šà©à¨£à©‹</string>
+    <string name="onboarding_continue">à¨…à©±à¨—à©‡ à¨µà¨§à©‹</string>
 </resources>
+
