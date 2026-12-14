@@ -1,9 +1,11 @@
 package com.studenthelper.app.feature.tools.photoeditor.presentation
 
-import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.ToolsStrings
 import com.studenthelper.app.feature.tools.photoeditor.crop.CropAndBoundaryEngine
 import com.studenthelper.app.feature.tools.photoeditor.crop.QuadCorner
 import com.studenthelper.app.feature.tools.photoeditor.data.ImageImportException
@@ -20,11 +22,8 @@ import com.studenthelper.app.feature.tools.photoeditor.domain.EditorBrushStroke
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorExportFormat
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorFilterPreset
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorPoint
-import com.studenthelper.app.feature.tools.photoeditor.domain.EditorTextFont
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorToolTab
 import com.studenthelper.app.feature.tools.photoeditor.domain.ExportHistoryRecord
-import com.studenthelper.app.feature.tools.photoeditor.domain.PdfImageAlignment
-import com.studenthelper.app.feature.tools.photoeditor.domain.PdfPageSizeOption
 import com.studenthelper.app.feature.tools.photoeditor.domain.PerspectiveQuad
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhotoAdjustments
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhotoEditProject
@@ -34,7 +33,10 @@ import com.studenthelper.app.feature.tools.photoeditor.domain.TextAnnotationLaye
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiDimensionCalculator
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiMetricsSummary
 import com.studenthelper.app.feature.tools.photoeditor.export.EditorExportResult
+import com.studenthelper.app.feature.tools.photoeditor.export.EditorPreviewFrame
 import com.studenthelper.app.feature.tools.photoeditor.export.PhotoEditorExportEngine
+import com.studenthelper.app.feature.tools.photoeditor.export.PhotoEditorPreviewPipeline
+import com.studenthelper.app.feature.tools.photoeditor.filters.PhotoAdjustmentEngine
 import com.studenthelper.app.feature.tools.photoeditor.presets.ExamDocumentPreset
 import com.studenthelper.app.feature.tools.photoeditor.presets.ExamPhotoPresetDefaults
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,10 +50,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class PhotoEditorUiState(
     val project: PhotoEditProject = PhotoEditProject(),
     val activeTool: EditorToolTab = EditorToolTab.CROP,
-    val previewBitmap: Bitmap? = null,
+    val previewFrame: EditorPreviewFrame? = null,
+    val dpiSummary: DpiMetricsSummary = DpiDimensionCalculator.evaluateOutputMetrics(1, 1, DpiDimensionSettings()),
     val previewWarnings: List<String> = emptyList(),
     val isRenderingPreview: Boolean = false,
     val isDetectingBoundary: Boolean = false,
@@ -73,30 +77,39 @@ data class PhotoEditorUiState(
     val canRetryImport: Boolean = false
 ) {
     val hasImage: Boolean get() = project.sourceUriString.isNotBlank()
-
-    val dpiSummary: DpiMetricsSummary
-        get() {
-            val w = previewBitmap?.width ?: project.sourceWidthPx.coerceAtLeast(1)
-            val h = previewBitmap?.height ?: project.sourceHeightPx.coerceAtLeast(1)
-            return DpiDimensionCalculator.evaluateOutputMetrics(w, h, project.dpiSettings)
-        }
 }
 
 @HiltViewModel
 class PhotoEditorViewModel @Inject constructor(
+    private val previewPipeline: PhotoEditorPreviewPipeline,
     private val exportEngine: PhotoEditorExportEngine,
-    private val repository: PhotoEditorRepository
+    private val repository: PhotoEditorRepository,
+    private val strings: ToolsStrings
 ) : ViewModel() {
 
     private val history = EditHistoryStack(PhotoEditProject())
-    private val _uiState = MutableStateFlow(PhotoEditorUiState())
-    val uiState: StateFlow<PhotoEditorUiState> = _uiState.asStateFlow()
-
     private var previewRenderJob: Job? = null
     private var activeExportJob: Job? = null
     private var initialUriLoaded: String? = null
     private var lastAttemptedUri: Uri? = null
     private var activeSessionImportUri: String? = null
+
+    private val _uiState = MutableStateFlow(PhotoEditorUiState())
+    val uiState: StateFlow<PhotoEditorUiState> = _uiState.asStateFlow()
+
+    // Narrow high-frequency gesture channels — observed ONLY by leaf composables (Draw/graphicsLayer phase)
+    // so dragging crop handles, sliders, or text triggers ZERO recompositions of PhotoEditorScreen!
+    private val _liveQuad = MutableStateFlow<PerspectiveQuad?>(null)
+    val liveQuad: StateFlow<PerspectiveQuad?> = _liveQuad.asStateFlow()
+
+    private val _liveStraightenDegrees = MutableStateFlow<Float?>(null)
+    val liveStraightenDegrees: StateFlow<Float?> = _liveStraightenDegrees.asStateFlow()
+
+    private val _liveAdjustments = MutableStateFlow<PhotoAdjustments?>(null)
+    val liveAdjustments: StateFlow<PhotoAdjustments?> = _liveAdjustments.asStateFlow()
+
+    private val _liveTextLayers = MutableStateFlow<List<TextAnnotationLayer>?>(null)
+    val liveTextLayers: StateFlow<List<TextAnnotationLayer>?> = _liveTextLayers.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -120,6 +133,7 @@ class PhotoEditorViewModel @Inject constructor(
 
     fun loadImage(uri: Uri, autoDetectBoundary: Boolean = true) {
         lastAttemptedUri = uri
+        clearLiveGestures()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -127,7 +141,7 @@ class PhotoEditorViewModel @Inject constructor(
                     showCameraRetake = false,
                     errorMessage = null,
                     canRetryImport = false,
-                    statusMessage = "Importing image…"
+                    statusMessage = strings.get(CoreUiR.string.editor_status_importing)
                 )
             }
             runCatching {
@@ -138,6 +152,7 @@ class PhotoEditorViewModel @Inject constructor(
                     exportEngine.deleteSessionImport(previousImport)
                 }
                 activeSessionImportUri = nextImportUri
+                previewPipeline.clear()
 
                 val initialDpi = DpiDimensionCalculator.updateSettingsFromDpi(
                     current = DpiDimensionSettings(
@@ -157,7 +172,11 @@ class PhotoEditorViewModel @Inject constructor(
                     dpiSettings = initialDpi
                 )
                 history.reset(freshProject)
-                syncProjectState(freshProject, renderImmediately = true)
+                syncProjectState(
+                    project = freshProject,
+                    forceRenderPreview = true,
+                    renderImmediately = true
+                )
 
                 if (autoDetectBoundary) {
                     detectDocumentBoundary()
@@ -188,7 +207,7 @@ class PhotoEditorViewModel @Inject constructor(
         }
         val prevTool = _uiState.value.activeTool
         _uiState.update { it.copy(activeTool = tool, errorMessage = null) }
-        // Re-render when entering or leaving CROP mode (crop mode shows uncropped frame with live handles)
+        // Re-render Stage 2 geometry when entering or leaving CROP mode (crop mode shows uncropped frame)
         if ((prevTool == EditorToolTab.CROP) != (tool == EditorToolTab.CROP)) {
             schedulePreviewRender(_uiState.value.project, immediate = true)
         }
@@ -203,28 +222,37 @@ class PhotoEditorViewModel @Inject constructor(
     }
 
     fun updateImageName(name: String) {
-        commitEdit { it.copy(displayName = name.take(48)) }
+        commitEdit(renderPreview = false) { it.copy(displayName = name.take(48)) }
     }
 
     fun undo() {
         val prev = history.undo() ?: return
-        syncProjectState(prev, renderImmediately = true)
+        clearLiveGestures()
+        val needsRender = previewPipeline.needsPreviewBitmapUpdate(
+            oldProject = _uiState.value.project,
+            newProject = prev,
+            inCropMode = _uiState.value.activeTool == EditorToolTab.CROP
+        )
+        syncProjectState(prev, forceRenderPreview = needsRender, renderImmediately = true)
     }
 
     fun redo() {
         val next = history.redo() ?: return
-        syncProjectState(next, renderImmediately = true)
+        clearLiveGestures()
+        val needsRender = previewPipeline.needsPreviewBitmapUpdate(
+            oldProject = _uiState.value.project,
+            newProject = next,
+            inCropMode = _uiState.value.activeTool == EditorToolTab.CROP
+        )
+        syncProjectState(next, forceRenderPreview = needsRender, renderImmediately = true)
     }
 
     fun resetAllEdits() {
+        clearLiveGestures()
         val current = _uiState.value.project
         if (current.sourceUriString.isBlank()) return
         val resetDpi = DpiDimensionCalculator.updateSettingsFromDpi(
-            current = DpiDimensionSettings(
-                dpi = 300,
-                operationMode = DpiOperationMode.METADATA_ONLY,
-                useCustomOutputSize = false
-            ),
+            current = DpiDimensionSettings(dpi = 300, operationMode = DpiOperationMode.METADATA_ONLY),
             newDpi = 300,
             sourceWidthPx = current.sourceWidthPx.coerceAtLeast(1),
             sourceHeightPx = current.sourceHeightPx.coerceAtLeast(1)
@@ -237,11 +265,17 @@ class PhotoEditorViewModel @Inject constructor(
             sourceHeightPx = current.sourceHeightPx,
             dpiSettings = resetDpi
         )
-        commitEdit(renderImmediately = true) { clean }
-        _uiState.update { it.copy(statusMessage = "Reset all edits to original image.") }
+        history.commit(clean)
+        _uiState.update {
+            it.copy(
+                selectedTextLayerId = null,
+                statusMessage = strings.get(CoreUiR.string.editor_status_reset)
+            )
+        }
+        syncProjectState(clean, forceRenderPreview = true, renderImmediately = true)
     }
 
-    // --- Crop, Perspective, Rotate, Flip & Straighten ---
+    // --- Smart Document Detection & 4-Corner Crop ---
 
     fun detectDocumentBoundary() {
         val project = _uiState.value.project
@@ -254,25 +288,26 @@ class PhotoEditorViewModel @Inject constructor(
                     rotationDegrees = project.crop.rotationDegrees
                 )
             }.onSuccess { result ->
-                commitEdit(renderImmediately = false) { p ->
-                    p.copy(
-                        crop = p.crop.copy(
-                            quad = result.quad,
-                            aspectPreset = CropAspectPreset.FREE,
-                            perspectiveEnabled = true
-                        )
+                val updated = _uiState.value.project.copy(
+                    crop = _uiState.value.project.crop.copy(
+                        quad = result.quad,
+                        perspectiveEnabled = true,
+                        aspectPreset = CropAspectPreset.FREE
                     )
-                }
+                )
+                history.commit(updated)
                 _uiState.update {
                     it.copy(
                         isDetectingBoundary = false,
                         statusMessage = if (result.detectedAutomatic) {
-                            "Document boundary detected (${(result.confidence * 100).toInt()}% confidence). Drag corners to fine-tune."
+                            "Document boundaries detected (${(result.confidence * 100).toInt()}% confidence). Drag corners to fine-tune."
                         } else {
                             "No sharp document border found — adjust the 4 corner handles manually."
                         }
                     )
                 }
+                val needsRender = _uiState.value.activeTool != EditorToolTab.CROP
+                syncProjectState(updated, forceRenderPreview = needsRender, renderImmediately = true)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -284,38 +319,54 @@ class PhotoEditorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Zero-bitmap-allocation, zero-screen-recomposition live crop handle update during pointer drag.
+     * Emits ONLY to [_liveQuad], which is read inside `onDrawBehind` in CropHandlesOverlay.
+     */
     fun updateCropCornerLive(corner: QuadCorner, normalizedPoint: EditorPoint) {
         val state = _uiState.value
-        val imgW = state.previewBitmap?.width ?: state.project.sourceWidthPx.coerceAtLeast(1)
-        val imgH = state.previewBitmap?.height ?: state.project.sourceHeightPx.coerceAtLeast(1)
+        val currentQuad = _liveQuad.value ?: state.project.crop.quad
+        val imgW = state.previewFrame?.width ?: state.project.sourceWidthPx.coerceAtLeast(1)
+        val imgH = state.previewFrame?.height ?: state.project.sourceHeightPx.coerceAtLeast(1)
         val lockedRatio = state.project.crop.aspectPreset.ratioWidthToHeight
         val nextQuad = CropAndBoundaryEngine.updateQuadCorner(
-            quad = state.project.crop.quad,
+            quad = currentQuad,
             corner = corner,
             newPoint = normalizedPoint,
             lockedAspectRatio = lockedRatio,
             imageWidth = imgW,
             imageHeight = imgH
         )
-        _uiState.update {
-            it.copy(project = it.project.copy(crop = it.project.crop.copy(quad = nextQuad)))
-        }
+        _liveQuad.value = nextQuad
     }
 
     fun commitCropCornerGesture() {
-        history.commit(_uiState.value.project)
-        _uiState.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+        val live = _liveQuad.value ?: return
+        val next = _uiState.value.project.copy(
+            crop = _uiState.value.project.crop.copy(quad = live)
+        )
+        history.commit(next)
+        _liveQuad.value = null
+        _uiState.update {
+            it.copy(
+                project = next,
+                canUndo = history.canUndo,
+                canRedo = history.canRedo
+            )
+        }
     }
 
     fun setPerspectiveEnabled(enabled: Boolean) {
-        commitEdit { it.copy(crop = it.crop.copy(perspectiveEnabled = enabled)) }
+        val inCrop = _uiState.value.activeTool == EditorToolTab.CROP
+        commitEdit(renderPreview = !inCrop) { it.copy(crop = it.crop.copy(perspectiveEnabled = enabled)) }
     }
 
     fun selectAspectPreset(preset: CropAspectPreset) {
-        val imgW = _uiState.value.previewBitmap?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
-        val imgH = _uiState.value.previewBitmap?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
+        val imgW = _uiState.value.previewFrame?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
+        val imgH = _uiState.value.previewFrame?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
         val nextQuad = CropAndBoundaryEngine.buildQuadForAspectPreset(preset, imgW, imgH)
-        commitEdit {
+        val inCrop = _uiState.value.activeTool == EditorToolTab.CROP
+        commitEdit(renderPreview = !inCrop) {
             it.copy(
                 crop = it.crop.copy(
                     aspectPreset = preset,
@@ -327,7 +378,11 @@ class PhotoEditorViewModel @Inject constructor(
     }
 
     fun resetCrop() {
-        commitEdit {
+        val inCrop = _uiState.value.activeTool == EditorToolTab.CROP
+        val hadStraighten = _uiState.value.project.crop.straightenDegrees != 0f
+        _liveQuad.value = null
+        _liveStraightenDegrees.value = null
+        commitEdit(renderPreview = !inCrop || hadStraighten, renderImmediately = true) {
             it.copy(
                 crop = it.crop.copy(
                     quad = PerspectiveQuad.FULL,
@@ -339,7 +394,7 @@ class PhotoEditorViewModel @Inject constructor(
     }
 
     fun rotate90(clockwise: Boolean = true) {
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
             val delta = if (clockwise) 90 else -90
             val next = ((p.crop.rotationDegrees + delta) % 360 + 360) % 360
             p.copy(crop = p.crop.copy(rotationDegrees = next))
@@ -347,43 +402,137 @@ class PhotoEditorViewModel @Inject constructor(
     }
 
     fun toggleFlipHorizontal() {
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
             p.copy(crop = p.crop.copy(flipHorizontal = !p.crop.flipHorizontal))
         }
     }
 
     fun toggleFlipVertical() {
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
             p.copy(crop = p.crop.copy(flipVertical = !p.crop.flipVertical))
         }
     }
 
+    /**
+     * Lightweight GPU-only straighten preview during slider drag — ZERO bitmap allocation,
+     * ZERO disk I/O, and ZERO PhotoEditorScreen recomposition (emits only to [_liveStraightenDegrees]).
+     */
+    fun updateStraightenLive(degrees: Float) {
+        _liveStraightenDegrees.value = degrees.coerceIn(-45f, 45f)
+    }
+
+    /**
+     * Commits the final straighten angle to Undo history and renders Stage 2 geometry once on release.
+     */
+    fun commitStraightenGesture() {
+        val live = _liveStraightenDegrees.value ?: return
+        val next = _uiState.value.project.copy(
+            crop = _uiState.value.project.crop.copy(straightenDegrees = live)
+        )
+        history.commit(next)
+        syncProjectState(
+            project = next,
+            forceRenderPreview = true,
+            renderImmediately = true,
+            clearLiveStraightenAfterRender = true
+        )
+    }
+
     fun setStraightenDegrees(degrees: Float) {
-        commitEdit { p ->
-            p.copy(crop = p.crop.copy(straightenDegrees = degrees.coerceIn(-45f, 45f)))
+        val clamped = degrees.coerceIn(-45f, 45f)
+        _liveStraightenDegrees.value = null
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
+            p.copy(crop = p.crop.copy(straightenDegrees = clamped))
         }
     }
 
-    // --- Photo Adjustments & Filters ---
+    // --- Photo Adjustments & Filters (GPU-accelerated + Cached CPU passes) ---
 
+    /**
+     * Live slider callback:
+     * - Emits ONLY to [_liveAdjustments] (ZERO PhotoEditorScreen recomposition!).
+     * - For GPU ColorMatrix params (Brightness, Contrast, Saturation, Exposure, Temperature, Tint),
+     *   runs directly on GPU shader with ZERO bitmap allocation or background work.
+     * - For CPU-only params (Highlights, Shadows, Sharpness, Noise Reduction), schedules a
+     *   debounced (40ms) cached Stage 4 CPU pass on Dispatchers.Default.
+     */
+    fun updateAdjustmentsLive(transform: (PhotoAdjustments) -> PhotoAdjustments) {
+        val baseProject = _uiState.value.project
+        val currentAdj = _liveAdjustments.value ?: baseProject.adjustments
+        val nextAdj = transform(currentAdj)
+        val prevProject = baseProject.copy(adjustments = currentAdj)
+        val nextProject = baseProject.copy(adjustments = nextAdj)
+        val needsCpu = previewPipeline.needsPreviewBitmapUpdate(
+            oldProject = prevProject,
+            newProject = nextProject,
+            inCropMode = _uiState.value.activeTool == EditorToolTab.CROP
+        )
+        _liveAdjustments.value = nextAdj
+        if (needsCpu) {
+            schedulePreviewRender(nextProject, immediate = false)
+        }
+    }
+
+    fun commitAdjustmentGesture() {
+        val live = _liveAdjustments.value ?: return
+        val next = _uiState.value.project.copy(adjustments = live)
+        _liveAdjustments.value = null
+        if (next != history.current) {
+            history.commit(next)
+            _uiState.update {
+                it.copy(
+                    project = next,
+                    canUndo = history.canUndo,
+                    canRedo = history.canRedo
+                )
+            }
+        }
+    }
+
+    /** Instant toggle / discrete button adjustment (Grayscale, B&W, Document Enhance). */
     fun updateAdjustments(transform: (PhotoAdjustments) -> PhotoAdjustments) {
-        commitEdit { p -> p.copy(adjustments = transform(p.adjustments)) }
+        val oldProject = _uiState.value.project
+        val nextProject = oldProject.copy(adjustments = transform(oldProject.adjustments))
+        val needsCpu = previewPipeline.needsPreviewBitmapUpdate(
+            oldProject = oldProject,
+            newProject = nextProject,
+            inCropMode = _uiState.value.activeTool == EditorToolTab.CROP
+        )
+        history.commit(nextProject)
+        syncProjectState(nextProject, forceRenderPreview = needsCpu, renderImmediately = true)
     }
 
     fun selectFilterPreset(preset: EditorFilterPreset) {
-        commitEdit(renderImmediately = true) { p ->
-            p.copy(adjustments = p.adjustments.copy(filterPreset = preset))
-        }
+        updateAdjustments { it.copy(filterPreset = preset) }
     }
 
     fun resetAdjustments() {
-        commitEdit(renderImmediately = true) { p -> p.copy(adjustments = PhotoAdjustments()) }
+        val hadCpu = PhotoAdjustmentEngine.requiresCpuPixelPass(_uiState.value.project.adjustments)
+        commitEdit(renderPreview = hadCpu, renderImmediately = true) { p ->
+            p.copy(adjustments = PhotoAdjustments())
+        }
     }
 
-    // --- Background Editing ---
+    // --- Background Editing (Cached ML Kit Mask) ---
+
+    fun updateBackgroundLive(transform: (BackgroundSettings) -> BackgroundSettings) {
+        val oldProject = _uiState.value.project
+        val nextBg = transform(oldProject.background)
+        val nextProject = oldProject.copy(background = nextBg)
+        _uiState.update { it.copy(project = nextProject) }
+        schedulePreviewRender(nextProject, immediate = false)
+    }
+
+    fun commitBackgroundGesture() {
+        val current = _uiState.value.project
+        if (current != history.current) {
+            history.commit(current)
+            _uiState.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+        }
+    }
 
     fun updateBackground(transform: (BackgroundSettings) -> BackgroundSettings) {
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
             val nextBg = transform(p.background)
             val nextExport = if (
                 nextBg.mode == EditorBackgroundMode.TRANSPARENT &&
@@ -421,16 +570,18 @@ class PhotoEditorViewModel @Inject constructor(
             colorArgb = state.activeBrushColorArgb,
             points = points
         )
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
             p.copy(brushStrokes = p.brushStrokes + stroke)
         }
     }
 
     fun clearBrushStrokes() {
-        commitEdit(renderImmediately = true) { p -> p.copy(brushStrokes = emptyList()) }
+        commitEdit(renderPreview = true, renderImmediately = true) { p ->
+            p.copy(brushStrokes = emptyList())
+        }
     }
 
-    // --- Text & Annotation Layers ---
+    // --- Independent GPU Text & Annotation Layers (ZERO Image Reprocessing!) ---
 
     fun addTextLayer(text: String) {
         val clean = text.trim()
@@ -439,7 +590,7 @@ class PhotoEditorViewModel @Inject constructor(
             id = "txt_${System.currentTimeMillis()}",
             text = clean
         )
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = false) { p ->
             p.copy(textLayers = p.textLayers + layer)
         }
         _uiState.update { it.copy(selectedTextLayerId = layer.id) }
@@ -449,14 +600,21 @@ class PhotoEditorViewModel @Inject constructor(
         _uiState.update { it.copy(selectedTextLayerId = id) }
     }
 
+    /** Instant discrete text property update (font, color) — ZERO bitmap re-render. */
     fun updateTextLayer(id: String, transform: (TextAnnotationLayer) -> TextAnnotationLayer) {
-        commitEdit { p ->
+        commitEdit(renderPreview = false) { p ->
             p.copy(textLayers = p.textLayers.map { if (it.id == id) transform(it) else it })
         }
     }
 
-    fun moveTextLayer(id: String, normalizedX: Float, normalizedY: Float) {
-        updateTextLayer(id) {
+    /** Live 60/120 FPS slider/drag update for text size, rotation, or position — ZERO bitmap work or full-screen recomposition. */
+    fun updateTextLayerLive(id: String, transform: (TextAnnotationLayer) -> TextAnnotationLayer) {
+        val currentLayers = _liveTextLayers.value ?: _uiState.value.project.textLayers
+        _liveTextLayers.value = currentLayers.map { if (it.id == id) transform(it) else it }
+    }
+
+    fun moveTextLayerLive(id: String, normalizedX: Float, normalizedY: Float) {
+        updateTextLayerLive(id) {
             it.copy(
                 normalizedX = normalizedX.coerceIn(0.05f, 0.95f),
                 normalizedY = normalizedY.coerceIn(0.05f, 0.95f)
@@ -464,8 +622,24 @@ class PhotoEditorViewModel @Inject constructor(
         }
     }
 
+    fun commitTextLayerGesture() {
+        val live = _liveTextLayers.value ?: return
+        val next = _uiState.value.project.copy(textLayers = live)
+        _liveTextLayers.value = null
+        if (next != history.current) {
+            history.commit(next)
+            _uiState.update {
+                it.copy(
+                    project = next,
+                    canUndo = history.canUndo,
+                    canRedo = history.canRedo
+                )
+            }
+        }
+    }
+
     fun removeTextLayer(id: String) {
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = false) { p ->
             p.copy(textLayers = p.textLayers.filterNot { it.id == id })
         }
         _uiState.update {
@@ -473,83 +647,74 @@ class PhotoEditorViewModel @Inject constructor(
         }
     }
 
-    // --- DPI & Physical Dimensions ---
+    // --- DPI & Physical Dimensions (ZERO preview bitmap re-render!) ---
 
     fun setDpiOperationMode(mode: DpiOperationMode) {
-        val w = _uiState.value.previewBitmap?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
-        val h = _uiState.value.previewBitmap?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
-        commitEdit(renderImmediately = false) { p ->
+        val (w, h) = currentEffectivePixelDimensions()
+        commitEdit(renderPreview = false) { p ->
             val updated = p.dpiSettings.copy(
                 operationMode = mode,
                 useCustomOutputSize = mode == DpiOperationMode.RESAMPLE_PIXELS
             )
-            p.copy(
-                dpiSettings = DpiDimensionCalculator.updateSettingsFromDpi(updated, updated.dpi, w, h)
-            )
+            p.copy(dpiSettings = DpiDimensionCalculator.updateSettingsFromDpi(updated, updated.dpi, w, h))
         }
     }
 
-    fun setDpiValue(newDpi: Int) {
-        val w = _uiState.value.previewBitmap?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
-        val h = _uiState.value.previewBitmap?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
-        commitEdit(renderImmediately = false) { p ->
-            p.copy(
-                dpiSettings = DpiDimensionCalculator.updateSettingsFromDpi(p.dpiSettings, newDpi, w, h)
-            )
+    fun setDpiValue(dpi: Int) {
+        val (w, h) = currentEffectivePixelDimensions()
+        commitEdit(renderPreview = false) { p ->
+            p.copy(dpiSettings = DpiDimensionCalculator.updateSettingsFromDpi(p.dpiSettings, dpi, w, h))
         }
     }
 
     fun setPhysicalUnit(unit: PhysicalUnit) {
-        commitEdit(renderImmediately = false) { p ->
+        commitEdit(renderPreview = false) { p ->
             p.copy(dpiSettings = DpiDimensionCalculator.switchUnit(p.dpiSettings, unit))
         }
     }
 
-    fun setPhysicalWidth(width: Double) {
-        commitEdit(renderImmediately = false) { p ->
-            p.copy(
-                dpiSettings = DpiDimensionCalculator.updateSettingsFromPhysicalWidth(p.dpiSettings, width)
-            )
-        }
-    }
-
-    fun setPhysicalHeight(height: Double) {
-        commitEdit(renderImmediately = false) { p ->
-            p.copy(
-                dpiSettings = DpiDimensionCalculator.updateSettingsFromPhysicalHeight(p.dpiSettings, height)
-            )
-        }
-    }
-
-    fun setOutputPixels(widthPx: Int?, heightPx: Int?) {
-        commitEdit(renderImmediately = false) { p ->
-            p.copy(
-                dpiSettings = DpiDimensionCalculator.updateSettingsFromPixels(p.dpiSettings, widthPx, heightPx)
-            )
-        }
-    }
-
-    fun toggleAspectRatioLock() {
-        commitEdit(renderImmediately = false) { p ->
+    fun toggleAspectLock() {
+        commitEdit(renderPreview = false) { p ->
             p.copy(dpiSettings = p.dpiSettings.copy(lockAspectRatio = !p.dpiSettings.lockAspectRatio))
         }
     }
 
-    // --- Configurable Exam Presets ---
+    fun setPhysicalWidth(width: Double) {
+        commitEdit(renderPreview = false) { p ->
+            p.copy(dpiSettings = DpiDimensionCalculator.updateSettingsFromPhysicalWidth(p.dpiSettings, width))
+        }
+    }
+
+    fun setPhysicalHeight(height: Double) {
+        commitEdit(renderPreview = false) { p ->
+            p.copy(dpiSettings = DpiDimensionCalculator.updateSettingsFromPhysicalHeight(p.dpiSettings, height))
+        }
+    }
+
+    fun setOutputPixels(widthPx: Int?, heightPx: Int?) {
+        commitEdit(renderPreview = false) { p ->
+            p.copy(dpiSettings = DpiDimensionCalculator.updateSettingsFromPixels(p.dpiSettings, widthPx, heightPx))
+        }
+    }
+
+    // --- Exam Photo Presets ---
 
     fun applyExamPreset(preset: ExamDocumentPreset) {
-        val imgW = _uiState.value.previewBitmap?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
-        val imgH = _uiState.value.previewBitmap?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
         val targetW = preset.computedWidthPx
         val targetH = preset.computedHeightPx
-        val nextQuad = CropAndBoundaryEngine.buildQuadForAspectPreset(preset.aspectPreset, imgW, imgH)
+        val needsBgRender = preset.backgroundRequirement != _uiState.value.project.background.mode
+        val needsCropRender = _uiState.value.activeTool != EditorToolTab.CROP
+        val imgW = _uiState.value.previewFrame?.width ?: _uiState.value.project.sourceWidthPx.coerceAtLeast(1)
+        val imgH = _uiState.value.previewFrame?.height ?: _uiState.value.project.sourceHeightPx.coerceAtLeast(1)
 
-        commitEdit(renderImmediately = true) { p ->
+        commitEdit(renderPreview = needsBgRender || needsCropRender, renderImmediately = true) { p ->
+            val nextQuad = CropAndBoundaryEngine.buildQuadForAspectPreset(preset.aspectPreset, imgW, imgH)
             p.copy(
                 activePresetId = preset.id,
                 crop = p.crop.copy(
                     aspectPreset = preset.aspectPreset,
-                    quad = if (preset.aspectPreset != CropAspectPreset.FREE) nextQuad else p.crop.quad
+                    quad = nextQuad,
+                    perspectiveEnabled = preset.aspectPreset == CropAspectPreset.FREE
                 ),
                 background = p.background.copy(mode = preset.backgroundRequirement),
                 dpiSettings = DpiDimensionSettings(
@@ -574,7 +739,14 @@ class PhotoEditorViewModel @Inject constructor(
         }
         _uiState.update {
             it.copy(
-                statusMessage = "Applied '${preset.name}' (${targetW}×${targetH} px @ ${preset.dpi} DPI, max ${preset.maxFileSizeKb} KB). Verify against official notice."
+                statusMessage = strings.get(
+                    CoreUiR.string.editor_status_applied_preset,
+                    preset.name,
+                    targetW.toString(),
+                    targetH.toString(),
+                    preset.dpi.toString(),
+                    preset.maxFileSizeKb.toString()
+                )
             )
         }
     }
@@ -585,7 +757,7 @@ class PhotoEditorViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     presets = updated,
-                    statusMessage = "Saved custom preset '${preset.name}'."
+                    statusMessage = strings.get(CoreUiR.string.editor_status_saved_preset, preset.name)
                 )
             }
             applyExamPreset(preset)
@@ -599,16 +771,20 @@ class PhotoEditorViewModel @Inject constructor(
         }
     }
 
-    // --- Export & File Size Optimizer ---
+    // --- High-Resolution Final Export & File Size Optimizer ---
 
     fun updateExportSettings(transform: (CompressionExportSettings) -> CompressionExportSettings) {
-        commitEdit(renderImmediately = false) { p ->
+        commitEdit(renderPreview = false) { p ->
             p.copy(exportSettings = transform(p.exportSettings))
         }
     }
 
     fun setExportFormat(format: EditorExportFormat) {
-        updateExportSettings { it.copy(format = format) }
+        val affectsTransparency = _uiState.value.project.background.mode == EditorBackgroundMode.TRANSPARENT &&
+            format.supportsTransparency != _uiState.value.project.exportSettings.format.supportsTransparency
+        commitEdit(renderPreview = affectsTransparency, renderImmediately = true) { p ->
+            p.copy(exportSettings = p.exportSettings.copy(format = format))
+        }
     }
 
     fun addExtraPdfImage(uri: Uri) {
@@ -621,17 +797,13 @@ class PhotoEditorViewModel @Inject constructor(
         updateExportSettings { it.copy(additionalPdfImageUris = emptyList()) }
     }
 
-    /**
-     * Renders the currently edited photo directly into an app-private handoff file and invokes
-     * [onReady] with its URI, physical dimensions in mm, and configured DPI for Print Studio.
-     */
     fun preparePrintStudioHandoff(
         onReady: (uri: String, widthMm: Double, heightMm: Double, dpi: Int) -> Unit
     ) {
         val state = _uiState.value
         val project = state.project
         if (project.sourceUriString.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Please capture or select a photo first.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.editor_error_pick_photo_first)) }
             return
         }
         viewModelScope.launch {
@@ -670,7 +842,7 @@ class PhotoEditorViewModel @Inject constructor(
         if (_uiState.value.isExporting) return
         val project = _uiState.value.project
         if (project.sourceUriString.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Please capture or select an image first.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.editor_error_pick_image_first)) }
             return
         }
 
@@ -679,7 +851,7 @@ class PhotoEditorViewModel @Inject constructor(
                 it.copy(
                     isExporting = true,
                     exportProgress = 0.05f,
-                    exportStatusText = "Preparing export…",
+                    exportStatusText = "",
                     errorMessage = null,
                     statusMessage = null
                 )
@@ -699,7 +871,13 @@ class PhotoEditorViewModel @Inject constructor(
                         exportStatusText = "",
                         lastExportResult = result,
                         exportHistory = updatedHistory,
-                        statusMessage = "Exported ${result.historyRecord.fileName} (${result.historyRecord.widthPx}×${result.historyRecord.heightPx} px @ ${result.historyRecord.dpi} DPI)"
+                        statusMessage = strings.get(
+                            CoreUiR.string.editor_status_exported,
+                            result.historyRecord.fileName,
+                            result.historyRecord.widthPx.toString(),
+                            result.historyRecord.heightPx.toString(),
+                            "${result.historyRecord.dpi} DPI"
+                        )
                     )
                 }
             } catch (ce: CancellationException) {
@@ -708,7 +886,7 @@ class PhotoEditorViewModel @Inject constructor(
                         isExporting = false,
                         exportProgress = 0f,
                         exportStatusText = "",
-                        statusMessage = "Export cancelled."
+                        statusMessage = strings.get(CoreUiR.string.editor_status_export_cancelled)
                     )
                 }
                 throw ce
@@ -716,14 +894,14 @@ class PhotoEditorViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isExporting = false,
-                        errorMessage = "Not enough memory for this resolution. Try lower output pixels or DPI."
+                        errorMessage = strings.get(CoreUiR.string.editor_error_oom_resolution)
                     )
                 }
             } catch (err: Exception) {
                 _uiState.update {
                     it.copy(
                         isExporting = false,
-                        errorMessage = err.localizedMessage ?: "Export failed."
+                        errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.editor_error_oom_resolution)
                     )
                 }
             }
@@ -742,11 +920,11 @@ class PhotoEditorViewModel @Inject constructor(
                 exportEngine.saveToDeviceMediaStore(export.outputFile, export.historyRecord.format)
             }.onSuccess {
                 _uiState.update {
-                    it.copy(statusMessage = "Saved ${export.outputFile.name} to device storage.")
+                    it.copy(statusMessage = strings.get(CoreUiR.string.editor_status_saved_device, export.outputFile.name))
                 }
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(errorMessage = err.localizedMessage ?: "Failed to save to device storage.")
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
                 }
             }
         }
@@ -759,11 +937,11 @@ class PhotoEditorViewModel @Inject constructor(
                 exportEngine.copyExportToSafUri(export.outputFile, destUri)
             }.onSuccess {
                 _uiState.update {
-                    it.copy(statusMessage = "Saved copy to chosen folder.")
+                    it.copy(statusMessage = strings.get(CoreUiR.string.editor_status_saved_copy))
                 }
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(errorMessage = err.localizedMessage ?: "Failed to save file.")
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
                 }
             }
         }
@@ -773,54 +951,99 @@ class PhotoEditorViewModel @Inject constructor(
         _uiState.update { it.copy(statusMessage = null, errorMessage = null) }
     }
 
+    private fun currentEffectivePixelDimensions(): Pair<Int, Int> {
+        val state = _uiState.value
+        val srcW = state.project.sourceWidthPx.coerceAtLeast(1)
+        val srcH = state.project.sourceHeightPx.coerceAtLeast(1)
+        val rotated = state.project.crop.rotationDegrees % 180 != 0
+        return if (rotated) srcH to srcW else srcW to srcH
+    }
+
+    private fun computeDpiSummary(project: PhotoEditProject): DpiMetricsSummary {
+        val srcW = project.sourceWidthPx.coerceAtLeast(1)
+        val srcH = project.sourceHeightPx.coerceAtLeast(1)
+        val rotated = project.crop.rotationDegrees % 180 != 0
+        val w = if (rotated) srcH else srcW
+        val h = if (rotated) srcW else srcH
+        return DpiDimensionCalculator.evaluateOutputMetrics(w, h, project.dpiSettings)
+    }
+
     private fun commitEdit(
+        renderPreview: Boolean = true,
         renderImmediately: Boolean = false,
         transform: (PhotoEditProject) -> PhotoEditProject
     ) {
         val next = transform(_uiState.value.project)
         history.commit(next)
-        syncProjectState(next, renderImmediately = renderImmediately)
+        syncProjectState(
+            project = next,
+            forceRenderPreview = renderPreview,
+            renderImmediately = renderImmediately
+        )
     }
 
-    private fun syncProjectState(project: PhotoEditProject, renderImmediately: Boolean) {
+    private fun syncProjectState(
+        project: PhotoEditProject,
+        forceRenderPreview: Boolean,
+        renderImmediately: Boolean,
+        clearLiveStraightenAfterRender: Boolean = false
+    ) {
+        val summary = computeDpiSummary(project)
         _uiState.update {
             it.copy(
                 project = project,
+                dpiSummary = summary,
                 canUndo = history.canUndo,
                 canRedo = history.canRedo
             )
         }
-        if (project.sourceUriString.isNotBlank()) {
-            schedulePreviewRender(project, immediate = renderImmediately)
+        if (forceRenderPreview && project.sourceUriString.isNotBlank()) {
+            schedulePreviewRender(
+                project = project,
+                immediate = renderImmediately,
+                clearLiveStraightenAfterRender = clearLiveStraightenAfterRender
+            )
+        } else if (clearLiveStraightenAfterRender) {
+            _liveStraightenDegrees.value = null
         }
     }
 
-    private fun schedulePreviewRender(project: PhotoEditProject, immediate: Boolean) {
+    private fun schedulePreviewRender(
+        project: PhotoEditProject,
+        immediate: Boolean,
+        clearLiveStraightenAfterRender: Boolean = false
+    ) {
         previewRenderJob?.cancel()
         previewRenderJob = viewModelScope.launch {
-            if (!immediate) delay(90)
-            _uiState.update { it.copy(isRenderingPreview = true) }
+            if (!immediate) delay(40)
+            // Only show loading spinner for expensive operations (initial load or background segmentation)
+            val showSpinner = _uiState.value.previewFrame == null ||
+                project.background.mode != EditorBackgroundMode.ORIGINAL
+            if (showSpinner) {
+                _uiState.update { it.copy(isRenderingPreview = true) }
+            }
             runCatching {
-                val includeCrop = _uiState.value.activeTool != EditorToolTab.CROP
-                exportEngine.renderPreviewBitmap(
+                val applyCropQuad = _uiState.value.activeTool != EditorToolTab.CROP
+                previewPipeline.renderInteractivePreview(
                     project = project,
-                    includeCropQuad = includeCrop,
-                    maxPreviewDim = 1280
+                    applyCropQuad = applyCropQuad
                 )
-            }.onSuccess { (bmp, warnings) ->
-                val oldBmp = _uiState.value.previewBitmap
+            }.onSuccess { frame ->
+                if (clearLiveStraightenAfterRender) {
+                    _liveStraightenDegrees.value = null
+                }
                 _uiState.update {
                     it.copy(
-                        previewBitmap = bmp,
-                        previewWarnings = warnings,
+                        previewFrame = frame,
+                        previewWarnings = frame.warnings,
                         isRenderingPreview = false
                     )
                 }
-                if (oldBmp != null && oldBmp !== bmp && !oldBmp.isRecycled) {
-                    oldBmp.recycle()
-                }
             }.onFailure { err ->
                 if (err is CancellationException) throw err
+                if (clearLiveStraightenAfterRender) {
+                    _liveStraightenDegrees.value = null
+                }
                 _uiState.update {
                     it.copy(
                         isRenderingPreview = false,
@@ -831,11 +1054,18 @@ class PhotoEditorViewModel @Inject constructor(
         }
     }
 
+    private fun clearLiveGestures() {
+        _liveQuad.value = null
+        _liveStraightenDegrees.value = null
+        _liveAdjustments.value = null
+        _liveTextLayers.value = null
+    }
+
     override fun onCleared() {
         super.onCleared()
         previewRenderJob?.cancel()
         activeExportJob?.cancel()
-        _uiState.value.previewBitmap?.let { if (!it.isRecycled) it.recycle() }
+        previewPipeline.clearSync()
         exportEngine.deleteSessionImport(activeSessionImportUri)
     }
 }

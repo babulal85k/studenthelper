@@ -15,6 +15,7 @@ import com.studenthelper.app.core.data.LocaleSwitcher
 import com.studenthelper.app.core.datastore.ThemeMode
 import com.studenthelper.app.core.datastore.UserPreferences
 import com.studenthelper.app.core.datastore.UserPreferencesDataSource
+import com.studenthelper.app.core.ui.i18n.ProvideAppLocale
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
 import com.studenthelper.app.navigation.ExamSaathiNavHost
 import dagger.hilt.android.AndroidEntryPoint
@@ -42,7 +43,9 @@ class MainActivity : AppCompatActivity() {
         splashScreen.setKeepOnScreenCondition { initialPreferences == null }
 
         lifecycleScope.launch {
-            initialPreferences = userPreferencesDataSource.userPreferences.first()
+            val loaded = userPreferencesDataSource.userPreferences.first()
+            localeSwitcher.setAppLanguage(loaded.selectedLanguage)
+            initialPreferences = loaded
         }
 
         setContent {
@@ -56,19 +59,21 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.DARK -> true
             }
 
-            ExamSaathiTheme(
-                darkTheme = darkTheme,
-                dynamicColor = prefs.dynamicColorEnabled
-            ) {
-                ExamSaathiNavHost(
-                    onboardingCompleted = prefs.onboardingCompleted,
-                    selectedLanguage = prefs.selectedLanguage,
-                    onLanguageSelected = { language ->
-                        lifecycleScope.launch {
-                            localeSwitcher.setAppLanguage(language)
+            ProvideAppLocale(language = prefs.selectedLanguage) {
+                ExamSaathiTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = prefs.dynamicColorEnabled
+                ) {
+                    ExamSaathiNavHost(
+                        onboardingCompleted = prefs.onboardingCompleted,
+                        selectedLanguage = prefs.selectedLanguage,
+                        onLanguageSelected = { language ->
+                            lifecycleScope.launch {
+                                localeSwitcher.setAppLanguage(language)
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }

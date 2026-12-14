@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -56,6 +58,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.ToolsStrings
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhysicalUnit
 import com.studenthelper.app.feature.tools.photoeditor.export.FileSizeOptimizer
 import com.studenthelper.app.feature.tools.photoeditor.presentation.OpenImageDocumentContract
@@ -262,7 +266,8 @@ internal fun buildIdCardProject(
 
 @HiltViewModel
 class IdCardPrintStudioViewModel @Inject constructor(
-    private val exporter: PrintSheetExporter
+    private val exporter: PrintSheetExporter,
+    private val strings: ToolsStrings
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(IdCardPrintUiState())
@@ -307,11 +312,15 @@ class IdCardPrintStudioViewModel @Inject constructor(
                         validationReport = PrintLayoutEngine.validateLayout(nextProject),
                         thumbnails = state.thumbnails + thumbs,
                         errorMessage = null,
-                        statusMessage = if (isFront) "Loaded card front." else "Loaded card back."
+                        statusMessage = strings.get(
+                            if (isFront) CoreUiR.string.status_loaded_card_front else CoreUiR.string.status_loaded_card_back
+                        )
                     )
                 }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.localizedMessage ?: "Cannot access selected image.") }
+                _uiState.update {
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.error_cannot_access_image))
+                }
             }
         }
     }
@@ -338,7 +347,7 @@ class IdCardPrintStudioViewModel @Inject constructor(
     fun exportPdf() {
         val project = _uiState.value.project
         if (project.photos.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Select at least the front or back of your ID card first.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.error_select_id_first)) }
             return
         }
         viewModelScope.launch {
@@ -350,11 +359,21 @@ class IdCardPrintStudioViewModel @Inject constructor(
                     it.copy(
                         isExporting = false,
                         lastExport = res,
-                        statusMessage = "Exported exact-size ID card PDF (${res.pixelWidth}×${res.pixelHeight} px @ ${res.dpi} DPI)."
+                        statusMessage = strings.get(
+                            CoreUiR.string.id_status_exported_pdf,
+                            res.pixelWidth.toString(),
+                            res.pixelHeight.toString(),
+                            res.dpi.toString()
+                        )
                     )
                 }
             }.onFailure { err ->
-                _uiState.update { it.copy(isExporting = false, errorMessage = err.localizedMessage ?: "Export failed.") }
+                _uiState.update {
+                    it.copy(
+                        isExporting = false,
+                        errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.error_cannot_access_image)
+                    )
+                }
             }
         }
     }
@@ -362,7 +381,7 @@ class IdCardPrintStudioViewModel @Inject constructor(
     fun preparePrint() {
         val project = _uiState.value.project
         if (project.photos.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Select your ID card images before printing.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.error_select_id_before_print)) }
             return
         }
         viewModelScope.launch {
@@ -372,7 +391,12 @@ class IdCardPrintStudioViewModel @Inject constructor(
             }.onSuccess { pdf ->
                 _uiState.update { it.copy(isExporting = false, pendingPrintPdf = pdf) }
             }.onFailure { err ->
-                _uiState.update { it.copy(isExporting = false, errorMessage = err.localizedMessage ?: "Print failed.") }
+                _uiState.update {
+                    it.copy(
+                        isExporting = false,
+                        errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.print_service_unavailable)
+                    )
+                }
             }
         }
     }
@@ -383,9 +407,13 @@ class IdCardPrintStudioViewModel @Inject constructor(
             runCatching {
                 exporter.saveToDeviceMediaStore(last.outputFile, last.format)
             }.onSuccess {
-                _uiState.update { it.copy(statusMessage = "Saved ${last.outputFile.name} to Downloads.") }
+                _uiState.update {
+                    it.copy(statusMessage = strings.get(CoreUiR.string.status_saved_downloads, last.outputFile.name))
+                }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.localizedMessage ?: "Failed to save PDF.") }
+                _uiState.update {
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
+                }
             }
         }
     }
@@ -431,6 +459,7 @@ fun IdCardPrintStudioRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(initialImageUri) {
         viewModel.setInitialFrontUri(initialImageUri)
@@ -439,7 +468,13 @@ fun IdCardPrintStudioRoute(
     LaunchedEffect(state.pendingPrintPdf) {
         val pdf = state.pendingPrintPdf ?: return@LaunchedEffect
         val ok = AndroidPrintJobManager.launchSystemPrint(context, state.project, pdf)
-        if (!ok) Toast.makeText(context, "Print service unavailable.", Toast.LENGTH_SHORT).show()
+        if (!ok) {
+            Toast.makeText(
+                context,
+                resources.getString(CoreUiR.string.print_service_unavailable),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
         viewModel.consumePendingPrint()
     }
 
@@ -476,17 +511,21 @@ fun IdCardPrintStudioRoute(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(CoreUiR.string.action_back),
+                        tint = Color.White
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ID Card Print Studio",
+                        text = stringResource(CoreUiR.string.id_studio_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Aadhaar & PAN Front/Back (85.6 × 54.0 mm exact scale)",
+                        text = stringResource(CoreUiR.string.id_studio_subtitle),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF38BDF8)
                     )
@@ -555,7 +594,11 @@ fun IdCardPrintStudioRoute(
                     ) {
                         Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (state.frontUri == null) "Add Front" else "Change Front")
+                        Text(
+                            stringResource(
+                                if (state.frontUri == null) CoreUiR.string.id_add_front else CoreUiR.string.id_change_front
+                            )
+                        )
                     }
                     Button(
                         onClick = { pickBackGallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -563,18 +606,22 @@ fun IdCardPrintStudioRoute(
                     ) {
                         Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (state.backUri == null) "Add Back" else "Change Back")
+                        Text(
+                            stringResource(
+                                if (state.backUri == null) CoreUiR.string.id_add_back else CoreUiR.string.id_change_back
+                            )
+                        )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { pickFrontDoc.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES) },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Front from Files", color = Color.White) }
+                    ) { Text(stringResource(CoreUiR.string.id_front_files), color = Color.White) }
                     OutlinedButton(
                         onClick = { pickBackDoc.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES) },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Back from Files", color = Color.White) }
+                    ) { Text(stringResource(CoreUiR.string.id_back_files), color = Color.White) }
                 }
 
                 // Card Type & Layout
@@ -612,14 +659,20 @@ fun IdCardPrintStudioRoute(
                     FilterChip(
                         selected = state.showCuttingGuides,
                         onClick = { viewModel.toggleGuides() },
-                        label = { Text(if (state.showCuttingGuides) "Cut Guides ON" else "Cut Guides OFF") },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (state.showCuttingGuides) CoreUiR.string.id_cut_guides_on else CoreUiR.string.id_cut_guides_off
+                                )
+                            )
+                        },
                         colors = idChipColors()
                     )
                     listOf(300, 600).forEach { dpi ->
                         FilterChip(
                             selected = state.dpi == dpi,
                             onClick = { viewModel.selectDpi(dpi) },
-                            label = { Text("$dpi DPI") },
+                            label = { Text(stringResource(CoreUiR.string.editor_dpi_badge, dpi.toString())) },
                             colors = idChipColors()
                         )
                     }
@@ -634,7 +687,7 @@ fun IdCardPrintStudioRoute(
                     ) {
                         Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Print 100%")
+                        Text(stringResource(CoreUiR.string.id_print_100))
                     }
                     FilledTonalButton(
                         onClick = { viewModel.exportPdf() },
@@ -643,7 +696,7 @@ fun IdCardPrintStudioRoute(
                     ) {
                         Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export PDF")
+                        Text(stringResource(CoreUiR.string.id_export_pdf))
                     }
                 }
 
@@ -659,7 +712,7 @@ fun IdCardPrintStudioRoute(
                                 Text(FileSizeOptimizer.formatSize(res.sizeBytes), color = Color(0xFF38BDF8), style = MaterialTheme.typography.labelSmall)
                             }
                             IconButton(onClick = { viewModel.saveLastExportToDevice() }) {
-                                Icon(Icons.Outlined.Save, contentDescription = "Save", tint = Color.White)
+                                Icon(Icons.Outlined.Save, contentDescription = stringResource(CoreUiR.string.action_save), tint = Color.White)
                             }
                             IconButton(onClick = {
                                 runCatching {
@@ -669,10 +722,12 @@ fun IdCardPrintStudioRoute(
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    context.startActivity(Intent.createChooser(intent, "Share ID Card PDF"))
+                                    context.startActivity(
+                                        Intent.createChooser(intent, resources.getString(CoreUiR.string.msg_share_doc_chooser))
+                                    )
                                 }
                             }) {
-                                Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White)
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(CoreUiR.string.action_share), tint = Color.White)
                             }
                         }
                     }

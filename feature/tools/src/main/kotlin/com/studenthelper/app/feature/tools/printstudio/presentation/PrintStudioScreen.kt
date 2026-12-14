@@ -84,6 +84,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +93,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.labelRes
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhysicalUnit
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiDimensionCalculator
 import com.studenthelper.app.feature.tools.photoeditor.export.FileSizeOptimizer
@@ -124,6 +128,7 @@ fun PrintStudioRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(initialImageUri, initialWidthMm, initialHeightMm, initialDpi) {
         viewModel.initializeFromIncomingUri(
@@ -139,7 +144,11 @@ fun PrintStudioRoute(
         val pdfFile = state.pendingPrintPdfFile ?: return@LaunchedEffect
         val launched = AndroidPrintJobManager.launchSystemPrint(context, state.project, pdfFile)
         if (!launched) {
-            Toast.makeText(context, "Print service is unavailable on this device.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                resources.getString(CoreUiR.string.print_service_unavailable),
+                Toast.LENGTH_LONG
+            ).show()
         }
         viewModel.consumePendingPrintPdf()
     }
@@ -170,9 +179,15 @@ fun PrintStudioRoute(
                     putExtra(Intent.EXTRA_STREAM, shareUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(intent, "Share print sheet"))
+                context.startActivity(
+                    Intent.createChooser(intent, resources.getString(CoreUiR.string.msg_share_doc_chooser))
+                )
             }.onFailure { err ->
-                Toast.makeText(context, err.localizedMessage ?: "Share failed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    err.localizedMessage ?: resources.getString(CoreUiR.string.msg_share_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         },
         viewModel = viewModel
@@ -205,7 +220,11 @@ fun PrintStudioScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = PrintText)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(CoreUiR.string.action_back),
+                        tint = PrintText
+                    )
                 }
                 Column(
                     modifier = Modifier
@@ -214,7 +233,7 @@ fun PrintStudioScreen(
                         .padding(horizontal = 4.dp)
                 ) {
                     Text(
-                        text = "Passport Photo Print Studio",
+                        text = stringResource(CoreUiR.string.print_studio_title),
                         style = MaterialTheme.typography.labelSmall,
                         color = PrintAccent,
                         maxLines = 1,
@@ -232,29 +251,37 @@ fun PrintStudioScreen(
                 IconButton(onClick = { viewModel.undo() }, enabled = state.canUndo) {
                     Icon(
                         Icons.AutoMirrored.Outlined.Undo,
-                        contentDescription = "Undo",
+                        contentDescription = stringResource(CoreUiR.string.action_undo),
                         tint = if (state.canUndo) PrintText else PrintSubtle.copy(alpha = 0.35f)
                     )
                 }
                 IconButton(onClick = { viewModel.redo() }, enabled = state.canRedo) {
                     Icon(
                         Icons.AutoMirrored.Outlined.Redo,
-                        contentDescription = "Redo",
+                        contentDescription = stringResource(CoreUiR.string.action_redo),
                         tint = if (state.canRedo) PrintText else PrintSubtle.copy(alpha = 0.35f)
                     )
                 }
                 IconButton(onClick = { viewModel.saveCurrentProject() }) {
-                    Icon(Icons.Outlined.Save, contentDescription = "Save project", tint = PrintText)
+                    Icon(
+                        Icons.Outlined.Save,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_save_project),
+                        tint = PrintText
+                    )
                 }
                 IconButton(onClick = { showSavedProjectsDialog = true }) {
-                    Icon(Icons.Outlined.FolderOpen, contentDescription = "Saved projects", tint = PrintSubtle)
+                    Icon(
+                        Icons.Outlined.FolderOpen,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_saved_projects),
+                        tint = PrintSubtle
+                    )
                 }
                 FilledTonalButton(
                     onClick = { viewModel.selectTab(PrintStudioToolTab.PRINT) },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Text("Export", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(CoreUiR.string.action_export), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -275,7 +302,13 @@ fun PrintStudioScreen(
                 FilterChip(
                     selected = state.isPrintPreviewMode,
                     onClick = { viewModel.setPrintPreviewMode(!state.isPrintPreviewMode) },
-                    label = { Text(if (state.isPrintPreviewMode) "Print Preview ON" else "Print Preview") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (state.isPrintPreviewMode) CoreUiR.string.print_preview_on else CoreUiR.string.print_preview
+                            )
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Outlined.Preview, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     colors = darkChipColors()
                 )
@@ -283,7 +316,15 @@ fun PrintStudioScreen(
                     FilterChip(
                         selected = state.multiSelectMode,
                         onClick = { viewModel.toggleMultiSelectMode() },
-                        label = { Text(if (state.multiSelectMode) "Multi (${state.selectedPhotoIds.size})" else "Multi-Select") },
+                        label = {
+                            Text(
+                                if (state.multiSelectMode) {
+                                    "${stringResource(CoreUiR.string.print_multi_select)} (${state.selectedPhotoIds.size})"
+                                } else {
+                                    stringResource(CoreUiR.string.print_multi_select)
+                                }
+                            )
+                        },
                         colors = darkChipColors()
                     )
                 }
@@ -311,7 +352,9 @@ fun PrintStudioScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(state.exportStatusText, style = MaterialTheme.typography.labelSmall, color = PrintText)
-                TextButton(onClick = { viewModel.cancelExport() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.cancelExport() }) {
+                    Text(stringResource(CoreUiR.string.action_cancel))
+                }
             }
         }
 
@@ -387,7 +430,7 @@ fun PrintStudioScreen(
                         Button(onClick = onPickPhotos) {
                             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Select Photos")
+                            Text(stringResource(CoreUiR.string.print_select_photos))
                         }
                     }
                 }
@@ -449,7 +492,7 @@ fun PrintStudioScreen(
                 PrintStudioToolTab.entries.forEach { tab ->
                     val isSelected = !state.isPrintPreviewMode && state.activeTab == tab
                     PrintToolButton(
-                        label = tab.label,
+                        label = stringResource(tab.labelRes()),
                         icon = iconForPrintTab(tab),
                         selected = isSelected,
                         onClick = {
@@ -480,12 +523,12 @@ fun PrintStudioScreen(
         var nameDraft by remember(state.project.name) { mutableStateOf(state.project.name) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename Print Project") },
+            title = { Text(stringResource(CoreUiR.string.print_rename_project)) },
             text = {
                 OutlinedTextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it },
-                    label = { Text("Project name") },
+                    label = { Text(stringResource(CoreUiR.string.print_project_name)) },
                     singleLine = true
                 )
             },
@@ -493,10 +536,10 @@ fun PrintStudioScreen(
                 Button(onClick = {
                     viewModel.renameProject(nameDraft)
                     showRenameDialog = false
-                }) { Text("Save") }
+                }) { Text(stringResource(CoreUiR.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(CoreUiR.string.action_cancel)) }
             }
         )
     }
@@ -504,10 +547,10 @@ fun PrintStudioScreen(
     if (showSavedProjectsDialog) {
         AlertDialog(
             onDismissRequest = { showSavedProjectsDialog = false },
-            title = { Text("Saved Print Projects") },
+            title = { Text(stringResource(CoreUiR.string.print_saved_projects)) },
             text = {
                 if (state.savedProjects.isEmpty()) {
-                    Text("No saved print compositions yet. Tap the Save icon in the top bar to save your current layout locally.")
+                    Text(stringResource(CoreUiR.string.print_no_saved_projects))
                 } else {
                     Column(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -532,12 +575,15 @@ fun PrintStudioScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(item.name, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            "${item.paperLabel} • ${item.photoCount} photos • ${item.dpi} DPI",
+                                            "${item.paperLabel} • ${item.photoCount} • ${item.dpi} DPI",
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
                                     IconButton(onClick = { viewModel.deleteSavedProject(item.projectId) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete project")
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = stringResource(CoreUiR.string.print_cd_delete_project)
+                                        )
                                     }
                                 }
                             }
@@ -546,7 +592,9 @@ fun PrintStudioScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSavedProjectsDialog = false }) { Text("Close") }
+                TextButton(onClick = { showSavedProjectsDialog = false }) {
+                    Text(stringResource(CoreUiR.string.action_close))
+                }
             }
         )
     }
@@ -572,14 +620,19 @@ private fun PrintPreviewSummaryPanel(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("Accurate Print Preview (1:1 Physical Coordinates)", style = MaterialTheme.typography.titleSmall, color = PrintAccent, fontWeight = FontWeight.SemiBold)
         Text(
-            text = "Paper: ${p.paper.preset.label} (${p.paper.orientation.label}) • $wText × $hText • ${p.dpi} DPI (${state.resolutionReport.sheetWidthPx}×${state.resolutionReport.sheetHeightPx} px)",
+            stringResource(CoreUiR.string.print_preview_banner),
+            style = MaterialTheme.typography.titleSmall,
+            color = PrintAccent,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "${p.paper.preset.label} (${p.paper.orientation.label}) • $wText × $hText • ${p.dpi} DPI (${state.resolutionReport.sheetWidthPx}×${state.resolutionReport.sheetHeightPx} px)",
             style = MaterialTheme.typography.bodySmall,
             color = PrintText
         )
         Text(
-            text = "Photos: ${p.photos.size} • Printable Area: ${"%.1f".format(printable.widthMm)} × ${"%.1f".format(printable.heightMm)} mm • Gaps: ${"%.1f".format(p.horizontalSpacingMm)} / ${"%.1f".format(p.verticalSpacingMm)} mm",
+            text = "${p.photos.size} • ${"%.1f".format(printable.widthMm)} × ${"%.1f".format(printable.heightMm)} mm • ${"%.1f".format(p.horizontalSpacingMm)} / ${"%.1f".format(p.verticalSpacingMm)} mm",
             style = MaterialTheme.typography.bodySmall,
             color = PrintSubtle
         )
@@ -592,14 +645,14 @@ private fun PrintPreviewSummaryPanel(
             Button(onClick = onPrintNow, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Print Sheet")
+                Text(stringResource(CoreUiR.string.print_sheet_btn))
             }
             FilledTonalButton(onClick = onExportPdf, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Export PDF")
+                Text(stringResource(CoreUiR.string.id_export_pdf))
             }
-            OutlinedButton(onClick = onExitPreview) { Text("Edit") }
+            OutlinedButton(onClick = onExitPreview) { Text(stringResource(CoreUiR.string.print_edit_btn)) }
         }
     }
 }
@@ -610,52 +663,73 @@ private fun AddAndClipboardPanel(
     onPickPhotos: () -> Unit,
     viewModel: PrintStudioViewModel
 ) {
-    Text("Photos & Object Management", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_photos_mgmt),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Button(onClick = onPickPhotos, modifier = Modifier.weight(1f)) {
             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add Photo(s)")
+            Text(stringResource(CoreUiR.string.print_add_photos_btn))
         }
         FilledTonalButton(onClick = { viewModel.selectAllPhotos() }) {
-            Text("Select All (${state.project.photos.size})")
+            Text(stringResource(CoreUiR.string.print_select_all, state.project.photos.size.toString()))
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { viewModel.copySelectedToClipboard() }) {
             Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Copy")
+            Text(stringResource(CoreUiR.string.action_copy))
         }
         OutlinedButton(onClick = { viewModel.pasteFromClipboard() }, enabled = state.clipboard.isNotEmpty()) {
             Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Paste (${state.clipboard.size})")
+            Text(stringResource(CoreUiR.string.print_paste_n, state.clipboard.size.toString()))
         }
         OutlinedButton(onClick = { viewModel.toggleLockSelected() }, enabled = state.selectedPhotoIds.isNotEmpty()) {
             val isLocked = state.primarySelectedPhoto?.locked == true
             Icon(if (isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text(if (isLocked) "Unlock" else "Lock")
+            Text(
+                stringResource(
+                    if (isLocked) CoreUiR.string.print_unlock_pos else CoreUiR.string.print_lock_pos
+                )
+            )
         }
     }
 }
 
 @Composable
 private fun DuplicateClipboardPanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
-    Text("Duplicate / Copy / Paste", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_duplicate_copy_paste),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { viewModel.duplicateSelected() }, enabled = state.project.photos.isNotEmpty()) {
-            Text("Duplicate Selected")
+            Text(stringResource(CoreUiR.string.print_duplicate_selected))
         }
-        OutlinedButton(onClick = { viewModel.copySelectedToClipboard() }) { Text("Copy") }
-        OutlinedButton(onClick = { viewModel.pasteFromClipboard() }, enabled = state.clipboard.isNotEmpty()) { Text("Paste") }
+        OutlinedButton(onClick = { viewModel.copySelectedToClipboard() }) { Text(stringResource(CoreUiR.string.action_copy)) }
+        OutlinedButton(onClick = { viewModel.pasteFromClipboard() }, enabled = state.clipboard.isNotEmpty()) {
+            Text(stringResource(CoreUiR.string.action_paste))
+        }
     }
 }
 
 @Composable
 private fun DeleteLockPanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
-    Text("Delete & Object Lock", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_delete_lock_section),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = { viewModel.deleteSelected() },
@@ -664,10 +738,14 @@ private fun DeleteLockPanel(state: PrintStudioUiState, viewModel: PrintStudioVie
         ) {
             Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Delete Selected (${state.selectedPhotoIds.size})")
+            Text(stringResource(CoreUiR.string.print_delete_selected, state.selectedPhotoIds.size.toString()))
         }
         OutlinedButton(onClick = { viewModel.toggleLockSelected() }, enabled = state.selectedPhotoIds.isNotEmpty()) {
-            Text(if (state.primarySelectedPhoto?.locked == true) "Unlock Position" else "Lock Position")
+            Text(
+                stringResource(
+                    if (state.primarySelectedPhoto?.locked == true) CoreUiR.string.print_unlock_pos else CoreUiR.string.print_lock_pos
+                )
+            )
         }
     }
 }
@@ -684,8 +762,13 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
         mutableStateOf("%.1f".format(DpiDimensionCalculator.convertUnit(activeH, PhysicalUnit.MILLIMETRES, unit)))
     }
 
-    Text("Example Photo Sizes (Editable)", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
-    Text(PrintStudioPresets.CONVENIENCE_DISCLAIMER, style = MaterialTheme.typography.labelSmall, color = PrintSubtle)
+    Text(
+        stringResource(CoreUiR.string.print_example_sizes),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
+    Text(stringResource(CoreUiR.string.editor_preset_disclaimer), style = MaterialTheme.typography.labelSmall, color = PrintSubtle)
 
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -715,7 +798,7 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
             val locked = state.primarySelectedPhoto?.aspectRatioLocked ?: true
             Icon(
                 if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                contentDescription = "Lock aspect ratio",
+                contentDescription = stringResource(CoreUiR.string.editor_cd_lock_aspect),
                 tint = if (locked) PrintAccent else PrintSubtle
             )
         }
@@ -725,7 +808,7 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
         OutlinedTextField(
             value = widthInput,
             onValueChange = { widthInput = it },
-            label = { Text("Width (${unit.symbol})") },
+            label = { Text(stringResource(CoreUiR.string.print_width_unit, unit.symbol)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             colors = darkTextFieldColors(),
@@ -734,7 +817,7 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
         OutlinedTextField(
             value = heightInput,
             onValueChange = { heightInput = it },
-            label = { Text("Height (${unit.symbol})") },
+            label = { Text(stringResource(CoreUiR.string.print_height_unit, unit.symbol)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             colors = darkTextFieldColors(),
@@ -747,12 +830,12 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
                 unit = unit,
                 applyToAll = state.selectedPhotoIds.isEmpty()
             )
-        }) { Text("Apply") }
+        }) { Text(stringResource(CoreUiR.string.action_apply)) }
     }
     val wPx = PrintResolutionCalculator.mmToPixels(activeW, state.project.dpi)
     val hPx = PrintResolutionCalculator.mmToPixels(activeH, state.project.dpi)
     Text(
-        text = "Photo output @ ${state.project.dpi} DPI: ${wPx}×${hPx} px",
+        text = "${state.project.dpi} DPI: ${wPx}×${hPx} px",
         style = MaterialTheme.typography.labelSmall,
         color = PrintAccent
     )
@@ -761,7 +844,12 @@ private fun ResizeAndPresetsPanel(state: PrintStudioUiState, viewModel: PrintStu
 @Composable
 private fun RotatePanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
     val currentAngle = state.primarySelectedPhoto?.rotationDegrees ?: 0f
-    Text("Rotate Selected Photo (${currentAngle.roundToInt()}°)", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_rotate_selected, currentAngle.roundToInt().toString()),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { viewModel.rotateSelected(-90f) }) {
             Icon(Icons.AutoMirrored.Outlined.RotateLeft, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -786,7 +874,12 @@ private fun RotatePanel(state: PrintStudioUiState, viewModel: PrintStudioViewMod
 
 @Composable
 private fun AlignAndSnapPanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
-    Text("Align & Snapping", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_align_snap),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -799,12 +892,12 @@ private fun AlignAndSnapPanel(state: PrintStudioUiState, viewModel: PrintStudioV
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleRowCompact(
-            label = "Snap to Grid (${"%.0f".format(state.project.snapSettings.gridStepMm)}mm)",
+            label = stringResource(CoreUiR.string.print_snap_grid, "%.0f".format(state.project.snapSettings.gridStepMm)),
             checked = state.project.snapSettings.snapToGrid,
             onCheckedChange = { viewModel.updateSnapSettings(snapToGrid = it) }
         )
         ToggleRowCompact(
-            label = "Snap Guides",
+            label = stringResource(CoreUiR.string.print_snap_guides),
             checked = state.project.snapSettings.snapToGuides,
             onCheckedChange = { viewModel.updateSnapSettings(snapToGuides = it) }
         )
@@ -813,20 +906,20 @@ private fun AlignAndSnapPanel(state: PrintStudioUiState, viewModel: PrintStudioV
 
 @Composable
 private fun DistributePanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
-    Text("Distribute Evenly (3+ Photos)", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_distribute_title),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { viewModel.distributeSelected(PhotoDistributeAction.HORIZONTAL) }) {
-            Text("Distribute Horizontally")
+            Text(stringResource(CoreUiR.string.print_distribute_h))
         }
         Button(onClick = { viewModel.distributeSelected(PhotoDistributeAction.VERTICAL) }) {
-            Text("Distribute Vertically")
+            Text(stringResource(CoreUiR.string.print_distribute_v))
         }
     }
-    Text(
-        text = "Tip: Enable Multi-Select or Select All to distribute selected objects cleanly.",
-        style = MaterialTheme.typography.labelSmall,
-        color = PrintSubtle
-    )
 }
 
 @Composable
@@ -840,13 +933,13 @@ private fun AutoArrangePanel(
     var allowRotate by remember { mutableStateOf(true) }
 
     Text(
-        text = "Auto Arrange • Fits up to ${cap.maxCount} copies (${cap.columns}×${cap.rows})",
+        text = "${stringResource(CoreUiR.string.print_tab_auto)} • ${cap.maxCount} (${cap.columns}×${cap.rows})",
         style = MaterialTheme.typography.labelLarge,
         color = PrintAccent,
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "Paper: ${state.project.paper.preset.label} (${state.project.paper.orientation.label}) • Photo: ${"%.1f".format(state.project.defaultPhotoWidthMm)}×${"%.1f".format(state.project.defaultPhotoHeightMm)} mm",
+        text = "${state.project.paper.preset.label} (${state.project.paper.orientation.label}) • ${"%.1f".format(state.project.defaultPhotoWidthMm)}×${"%.1f".format(state.project.defaultPhotoHeightMm)} mm",
         style = MaterialTheme.typography.bodySmall,
         color = PrintSubtle
     )
@@ -855,7 +948,7 @@ private fun AutoArrangePanel(
         OutlinedTextField(
             value = countText,
             onValueChange = { countText = it.filter(Char::isDigit) },
-            label = { Text("Copies") },
+            label = { Text(stringResource(CoreUiR.string.print_copies_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             colors = darkTextFieldColors(),
@@ -871,19 +964,23 @@ private fun AutoArrangePanel(
             },
             modifier = Modifier.weight(1f)
         ) {
-            Text(if (state.project.photos.isEmpty()) "Pick Photo & Arrange" else "Arrange Copies")
+            Text(
+                stringResource(
+                    if (state.project.photos.isEmpty()) CoreUiR.string.print_add_photo else CoreUiR.string.print_arrange_copies
+                )
+            )
         }
         FilledTonalButton(
             onClick = { viewModel.runAutoArrangeCopies(null, allowRotateForBestFit = allowRotate) },
             enabled = state.project.photos.isNotEmpty()
         ) {
-            Text("Fill Max (${cap.maxCount})")
+            Text(stringResource(CoreUiR.string.print_fill_max, cap.maxCount.toString()))
         }
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleRowCompact(
-            label = "Auto-rotate 90° for max fit",
+            label = stringResource(CoreUiR.string.print_auto_rotate_fit),
             checked = allowRotate,
             onCheckedChange = { allowRotate = it }
         )
@@ -891,28 +988,33 @@ private fun AutoArrangePanel(
             onClick = { viewModel.autoArrangeExistingCollection() },
             enabled = state.project.photos.size > 1
         ) {
-            Text("Tidy Mixed Photos")
+            Text(stringResource(CoreUiR.string.print_tidy_mixed))
         }
     }
 }
 
 @Composable
 private fun SpacingPanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
-    Text("Spacing & Cutting Margin", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_spacing_margin_section),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     LabeledMmSlider(
-        label = "Horizontal Gap",
+        label = stringResource(CoreUiR.string.print_h_gap),
         valueMm = state.project.horizontalSpacingMm,
         range = 0f..20f,
         onChange = { viewModel.updateSpacing(horizontalMm = it.toDouble()) }
     )
     LabeledMmSlider(
-        label = "Vertical Gap",
+        label = stringResource(CoreUiR.string.print_v_gap),
         valueMm = state.project.verticalSpacingMm,
         range = 0f..20f,
         onChange = { viewModel.updateSpacing(verticalMm = it.toDouble()) }
     )
     LabeledMmSlider(
-        label = "Extra Cutting Margin",
+        label = stringResource(CoreUiR.string.print_extra_cut_margin),
         valueMm = state.project.cuttingGuides.cuttingMarginMm,
         range = 0f..10f,
         onChange = { mm -> viewModel.updateCuttingGuides { it.copy(cuttingMarginMm = mm.toDouble()) } }
@@ -922,47 +1024,54 @@ private fun SpacingPanel(state: PrintStudioUiState, viewModel: PrintStudioViewMo
 @Composable
 private fun CuttingGuidesPanel(state: PrintStudioUiState, viewModel: PrintStudioViewModel) {
     val g = state.project.cuttingGuides
-    Text("Professional Cutting Guides (Never Overlap Photos)", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_cutting_guides),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         FilterChip(
             selected = g.enabled,
             onClick = { viewModel.updateCuttingGuides { it.copy(enabled = !it.enabled) } },
-            label = { Text(if (g.enabled) "Guides ON" else "Guides Hidden") },
+            label = {
+                Text(stringResource(if (g.enabled) CoreUiR.string.print_guides_on else CoreUiR.string.print_guides_hidden))
+            },
             colors = darkChipColors()
         )
         FilterChip(
             selected = g.showCropMarks,
             onClick = { viewModel.updateCuttingGuides { it.copy(showCropMarks = !it.showCropMarks) } },
-            label = { Text("Crop Marks") },
+            label = { Text(stringResource(CoreUiR.string.print_crop_marks)) },
             colors = darkChipColors()
         )
         FilterChip(
             selected = g.showThinBorder,
             onClick = { viewModel.updateCuttingGuides { it.copy(showThinBorder = !it.showThinBorder) } },
-            label = { Text("Thin Border") },
+            label = { Text(stringResource(CoreUiR.string.print_thin_border)) },
             colors = darkChipColors()
         )
         FilterChip(
             selected = g.showDashedCuttingLines,
             onClick = { viewModel.updateCuttingGuides { it.copy(showDashedCuttingLines = !it.showDashedCuttingLines) } },
-            label = { Text("Dashed Cut Lines") },
+            label = { Text(stringResource(CoreUiR.string.print_dashed_cut)) },
             colors = darkChipColors()
         )
         FilterChip(
             selected = g.showCenterAlignmentGuides,
             onClick = { viewModel.updateCuttingGuides { it.copy(showCenterAlignmentGuides = !it.showCenterAlignmentGuides) } },
-            label = { Text("Center Guides") },
+            label = { Text(stringResource(CoreUiR.string.print_center_guides)) },
             colors = darkChipColors()
         )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         ToggleRowCompact(
-            label = "Borderless Photo Layout",
+            label = stringResource(CoreUiR.string.print_borderless_layout),
             checked = g.borderlessPhotoLayout,
             onCheckedChange = { checked -> viewModel.updateCuttingGuides { it.copy(borderlessPhotoLayout = checked) } }
         )
         ToggleRowCompact(
-            label = "Preview Only",
+            label = stringResource(CoreUiR.string.print_preview_only),
             checked = g.showOnlyInPrintPreview,
             onCheckedChange = { checked -> viewModel.updateCuttingGuides { it.copy(showOnlyInPrintPreview = checked) } }
         )
@@ -980,7 +1089,12 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
     }
     var customDpiText by remember(state.project.dpi) { mutableStateOf(state.project.dpi.toString()) }
 
-    Text("Paper Size & Orientation", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_paper_section),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1020,7 +1134,7 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
             OutlinedTextField(
                 value = customW,
                 onValueChange = { customW = it },
-                label = { Text("Paper W (${paper.unit.symbol})") },
+                label = { Text(stringResource(CoreUiR.string.print_paper_w, paper.unit.symbol)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 colors = darkTextFieldColors(),
@@ -1029,7 +1143,7 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
             OutlinedTextField(
                 value = customH,
                 onValueChange = { customH = it },
-                label = { Text("Paper H (${paper.unit.symbol})") },
+                label = { Text(stringResource(CoreUiR.string.print_paper_h, paper.unit.symbol)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 colors = darkTextFieldColors(),
@@ -1039,24 +1153,24 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
                 val w = customW.toDoubleOrNull() ?: return@Button
                 val h = customH.toDoubleOrNull() ?: return@Button
                 viewModel.updateCustomPaperSize(w, h, paper.unit)
-            }) { Text("Set") }
+            }) { Text(stringResource(CoreUiR.string.action_set)) }
         }
     }
 
     // Margins & Borderless option
     ToggleRowCompact(
-        label = "Borderless Printing (printer-dependent)",
+        label = stringResource(CoreUiR.string.print_borderless_printing),
         checked = paper.borderlessEnabled,
         onCheckedChange = { viewModel.setBorderlessPrinting(it) }
     )
     LabeledMmSlider(
-        label = "Top / Bottom Margin",
+        label = stringResource(CoreUiR.string.print_tb_margin),
         valueMm = paper.margins.topMm,
         range = 0f..30f,
         onChange = { mm -> viewModel.updateMargins { it.copy(topMm = mm.toDouble(), bottomMm = mm.toDouble()) } }
     )
     LabeledMmSlider(
-        label = "Left / Right Margin",
+        label = stringResource(CoreUiR.string.print_lr_margin),
         valueMm = paper.margins.leftMm,
         range = 0f..30f,
         onChange = { mm -> viewModel.updateMargins { it.copy(leftMm = mm.toDouble(), rightMm = mm.toDouble()) } }
@@ -1064,7 +1178,7 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
 
     // Sheet background swatches
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Sheet Bg:", style = MaterialTheme.typography.labelSmall, color = PrintSubtle)
+        Text(stringResource(CoreUiR.string.print_sheet_bg), style = MaterialTheme.typography.labelSmall, color = PrintSubtle)
         listOf(0xFFFFFFFFL, 0xFFF8FAACL, 0xFFE3F2FDL, 0xFFF1F5F9L).forEach { colorHex ->
             Box(
                 modifier = Modifier
@@ -1082,7 +1196,12 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
     }
 
     // DPI & Resolution section
-    Text("Print DPI & Resolution", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_dpi_section),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         PrintStudioPresets.dpiPresets.forEach { presetDpi ->
             FilterChip(
@@ -1098,7 +1217,7 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
                 customDpiText = it.filter(Char::isDigit)
                 customDpiText.toIntOrNull()?.takeIf { d -> d in 72..1200 }?.let(viewModel::setDpi)
             },
-            label = { Text("DPI") },
+            label = { Text(stringResource(CoreUiR.string.editor_dpi_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             colors = darkTextFieldColors(),
@@ -1108,7 +1227,7 @@ private fun PaperAndDpiPanel(state: PrintStudioUiState, viewModel: PrintStudioVi
 
     val report = state.resolutionReport
     Text(
-        text = "Sheet: ${report.sheetWidthPx}×${report.sheetHeightPx} px @ ${report.targetDpi} DPI",
+        text = "${report.sheetWidthPx}×${report.sheetHeightPx} px @ ${report.targetDpi} DPI",
         style = MaterialTheme.typography.labelSmall,
         color = PrintAccent
     )
@@ -1128,7 +1247,12 @@ private fun PrintAndExportPanel(
     viewModel: PrintStudioViewModel
 ) {
     val cfg = state.project.exportConfig
-    Text("Print & High-Resolution Export", style = MaterialTheme.typography.labelLarge, color = PrintText, fontWeight = FontWeight.SemiBold)
+    Text(
+        stringResource(CoreUiR.string.print_export_section),
+        style = MaterialTheme.typography.labelLarge,
+        color = PrintText,
+        fontWeight = FontWeight.SemiBold
+    )
     Text(
         text = AndroidPrintJobManager.ACTUAL_SIZE_INSTRUCTION,
         style = MaterialTheme.typography.labelSmall,
@@ -1176,7 +1300,7 @@ private fun PrintAndExportPanel(
         ) {
             Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Print Now")
+            Text(stringResource(CoreUiR.string.print_now))
         }
         FilledTonalButton(
             onClick = { viewModel.exportSheet() },
@@ -1185,7 +1309,7 @@ private fun PrintAndExportPanel(
         ) {
             Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Export ${cfg.format.extension.uppercase()}")
+            Text(stringResource(CoreUiR.string.print_export_fmt_btn, cfg.format.extension.uppercase()))
         }
     }
 
@@ -1197,7 +1321,7 @@ private fun PrintAndExportPanel(
         ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Exported: ${last.outputFile.name} (${FileSizeOptimizer.formatSize(last.sizeBytes)})",
+                    text = "${last.outputFile.name} (${FileSizeOptimizer.formatSize(last.sizeBytes)})",
                     style = MaterialTheme.typography.labelMedium,
                     color = PrintText,
                     fontWeight = FontWeight.SemiBold
@@ -1211,12 +1335,12 @@ private fun PrintAndExportPanel(
                     OutlinedButton(onClick = { viewModel.saveLastExportToDevice() }) {
                         Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Save to Device")
+                        Text(stringResource(CoreUiR.string.action_save_to_device))
                     }
                     OutlinedButton(onClick = onShareExport) {
                         Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Share")
+                        Text(stringResource(CoreUiR.string.action_share))
                     }
                 }
             }
@@ -1276,7 +1400,7 @@ private fun BannerStrip(text: String, isError: Boolean, onDismiss: () -> Unit) {
             color = if (isError) Color(0xFFFCA5A5) else Color(0xFFBAE6FD),
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onDismiss) { Text("OK") }
+        TextButton(onClick = onDismiss) { Text(stringResource(CoreUiR.string.action_ok)) }
     }
 }
 

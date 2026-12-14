@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$d एन्क्रिप्टेड दस्तऐवज</item>
+        <item quantity="other">%1$d एन्क्रिप्टेड दस्तऐवज</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$d स्कॅन केलेले पान</item>
+        <item quantity="other">%1$d स्कॅन केलेली पाने</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$d फोटो निवडला</item>
+        <item quantity="other">%1$d फोटो निवडले</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$d फोटो</item>
+        <item quantity="other">%1$d फोटो</item>
+    </plurals>
+</resources>

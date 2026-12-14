@@ -96,6 +96,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
@@ -103,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.studenthelper.app.core.ui.R as CoreUiR
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -204,7 +207,7 @@ fun DocumentScannerRoute(
         ImageCropDialog(
             imageUri = target.uri,
             initialAspectOption = CropAspectOption.FREE,
-            title = "Crop Scanned Image",
+            title = stringResource(CoreUiR.string.scanner_crop_title),
             onApplyCrop = { result ->
                 pendingCrop = null
                 scope.launch {
@@ -225,7 +228,7 @@ fun DocumentScannerRoute(
                     }.onFailure { err ->
                         Toast.makeText(
                             context,
-                            err.localizedMessage ?: "Failed to crop image",
+                            err.localizedMessage ?: context.getString(CoreUiR.string.tools_crop_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -305,7 +308,9 @@ fun DocumentScannerRoute(
                 putExtra(Intent.EXTRA_STREAM, shareUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share scanned document"))
+            context.startActivity(
+                Intent.createChooser(intent, context.getString(CoreUiR.string.msg_share_doc_chooser))
+            )
         }
     )
 }
@@ -341,6 +346,7 @@ fun DocumentScannerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var showCamera by remember { mutableStateOf(uiState.pages.isEmpty()) }
@@ -364,7 +370,10 @@ fun DocumentScannerScreen(
                 override fun onError(exception: ImageCaptureException) {
                     Toast.makeText(
                         context,
-                        "Capture error: ${exception.localizedMessage}",
+                        resources.getString(
+                            CoreUiR.string.camera_capture_failed,
+                            exception.localizedMessage ?: ""
+                        ),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -376,12 +385,12 @@ fun DocumentScannerScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Document Scanner & OCR") },
+                title = { Text(stringResource(CoreUiR.string.scanner_screen_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(CoreUiR.string.action_back)
                         )
                     }
                 }
@@ -407,7 +416,7 @@ fun DocumentScannerScreen(
                     ) {
                         Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("CameraX")
+                        Text(stringResource(CoreUiR.string.scanner_camerax_btn))
                     }
                     OutlinedButton(
                         onClick = onImportGallery,
@@ -415,7 +424,7 @@ fun DocumentScannerScreen(
                     ) {
                         Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gallery")
+                        Text(stringResource(CoreUiR.string.action_gallery))
                     }
                 }
                 Row(
@@ -428,7 +437,7 @@ fun DocumentScannerScreen(
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Folder")
+                        Text(stringResource(CoreUiR.string.action_folder))
                     }
                     OutlinedButton(
                         onClick = onLaunchSmartScanner,
@@ -436,7 +445,7 @@ fun DocumentScannerScreen(
                     ) {
                         Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Auto Edge")
+                        Text(stringResource(CoreUiR.string.scanner_auto_edge_btn))
                     }
                 }
             }
@@ -457,7 +466,7 @@ fun DocumentScannerScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Button(onClick = onRequestCameraPermission) {
-                                Text("Grant Camera Permission")
+                                Text(stringResource(CoreUiR.string.scanner_grant_camera))
                             }
                         }
                     }
@@ -472,7 +481,10 @@ fun DocumentScannerScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Auto-capture on steady edge", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    stringResource(CoreUiR.string.scanner_auto_capture),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                                 Switch(
                                     checked = uiState.autoCaptureEnabled,
                                     onCheckedChange = onAutoCaptureToggle
@@ -501,7 +513,7 @@ fun DocumentScannerScreen(
                             ) {
                                 Icon(Icons.Outlined.CameraAlt, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Capture Page")
+                                Text(stringResource(CoreUiR.string.scanner_capture_page))
                             }
                         }
                     }
@@ -510,7 +522,7 @@ fun DocumentScannerScreen(
 
             if (uiState.pages.isNotEmpty()) {
                 Text(
-                    text = "Scanned Pages (${uiState.pages.size}) — stored locally only",
+                    text = "${stringResource(CoreUiR.string.scanner_title)} (${uiState.pages.size})",
                     style = MaterialTheme.typography.titleMedium
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -555,7 +567,7 @@ fun DocumentScannerScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Page ${uiState.activePageIndex + 1} Preview & Corner Adjustment",
+                                text = stringResource(CoreUiR.string.pdf_page_n, (uiState.activePageIndex + 1).toString()),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             EditableCornerPagePreview(
@@ -585,14 +597,14 @@ fun DocumentScannerScreen(
                                 OutlinedButton(onClick = onRotatePage, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Rotate")
+                                    Text(stringResource(CoreUiR.string.scanner_rotate_btn))
                                 }
                                 OutlinedButton(
                                     onClick = { onMovePage(-1) },
                                     enabled = uiState.activePageIndex > 0,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Move Left")
+                                    Text(stringResource(CoreUiR.string.scanner_move_left_btn))
                                 }
                                 OutlinedButton(
                                     onClick = onDeletePage,
@@ -600,7 +612,7 @@ fun DocumentScannerScreen(
                                 ) {
                                     Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Delete")
+                                    Text(stringResource(CoreUiR.string.action_delete))
                                 }
                             }
                         }
@@ -611,7 +623,10 @@ fun DocumentScannerScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("On-Device OCR (Indian Language Support)", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(CoreUiR.string.scanner_ocr_section),
+                                style = MaterialTheme.typography.titleMedium
+                            )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -631,7 +646,7 @@ fun DocumentScannerScreen(
                             ) {
                                 Icon(Icons.Outlined.TextFields, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Extract Text Locally (OCR)")
+                                Text(stringResource(CoreUiR.string.scanner_extract_ocr_btn))
                             }
 
                             activePage.recognizedText?.let { ocrText ->
@@ -645,14 +660,24 @@ fun DocumentScannerScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("Extracted Text", style = MaterialTheme.typography.labelMedium)
+                                            Text(
+                                                stringResource(CoreUiR.string.scanner_extracted_text),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
                                             IconButton(
                                                 onClick = {
                                                     clipboard.setText(AnnotatedString(ocrText))
-                                                    Toast.makeText(context, "Copied OCR text", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(
+                                                        context,
+                                                        resources.getString(CoreUiR.string.scanner_copied_ocr),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 }
                                             ) {
-                                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy text")
+                                                Icon(
+                                                    Icons.Outlined.ContentCopy,
+                                                    contentDescription = stringResource(CoreUiR.string.scanner_cd_copy_text)
+                                                )
                                             }
                                         }
                                         Text(text = ocrText, style = MaterialTheme.typography.bodyMedium)
@@ -667,12 +692,15 @@ fun DocumentScannerScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Export Size (KB / MB) & Rename", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                stringResource(CoreUiR.string.scanner_export_rename_section),
+                                style = MaterialTheme.typography.titleSmall
+                            )
                             OutlinedTextField(
                                 value = uiState.exportFileName,
                                 onValueChange = onExportFileNameChanged,
-                                label = { Text("Document Name (optional)") },
-                                placeholder = { Text("e.g. 10th_Marksheet") },
+                                label = { Text(stringResource(CoreUiR.string.scanner_doc_name_label)) },
+                                placeholder = { Text(stringResource(CoreUiR.string.scanner_doc_name_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -681,7 +709,7 @@ fun DocumentScannerScreen(
                                 unit = uiState.targetSizeUnit,
                                 onSizeInputChanged = onTargetSizeInputChanged,
                                 onUnitChanged = onTargetSizeUnitChanged,
-                                label = "Target Max Size"
+                                label = stringResource(CoreUiR.string.editor_target_max_size)
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -694,14 +722,14 @@ fun DocumentScannerScreen(
                                 ) {
                                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export PDF (${uiState.pages.size})")
+                                    Text(stringResource(CoreUiR.string.scanner_export_pdf_n, uiState.pages.size.toString()))
                                 }
                                 OutlinedButton(
                                     onClick = onExportJpg,
                                     enabled = !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Export JPG")
+                                    Text(stringResource(CoreUiR.string.scanner_export_jpg_btn))
                                 }
                             }
                             OutlinedButton(
@@ -711,7 +739,7 @@ fun DocumentScannerScreen(
                             ) {
                                 Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open Page in Passport Photo Print Studio")
+                                Text(stringResource(CoreUiR.string.scanner_open_in_print))
                             }
                         }
                     }
@@ -753,7 +781,7 @@ fun DocumentScannerScreen(
                 ) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share Exported File")
+                    Text(stringResource(CoreUiR.string.scanner_share_exported))
                 }
             }
         }
@@ -1042,7 +1070,7 @@ private fun EditableCornerPagePreview(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Apply Perspective")
+                    Text(stringResource(CoreUiR.string.scanner_apply_perspective))
                 }
             }
         }

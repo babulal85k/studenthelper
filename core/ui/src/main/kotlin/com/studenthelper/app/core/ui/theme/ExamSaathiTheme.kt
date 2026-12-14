@@ -13,8 +13,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -101,36 +104,93 @@ private val ExamSaathiDarkColorScheme = darkColorScheme(
     errorContainer = Color(0xFF7F1D1D)
 )
 
+@Suppress("DEPRECATION")
+private val ScriptSafePlatformStyle = PlatformTextStyle(includeFontPadding = true)
+private val ScriptSafeLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None
+)
+
 val ExamSaathiTypography = Typography(
     headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
-        lineHeight = 32.sp
+        lineHeight = 34.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     ),
     titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
-        lineHeight = 28.sp
+        lineHeight = 29.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     ),
     titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 24.sp
+        lineHeight = 24.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     ),
     bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp
+        lineHeight = 25.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     ),
     bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 22.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 19.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     ),
     labelMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 16.sp
+        lineHeight = 18.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        platformStyle = ScriptSafePlatformStyle,
+        lineHeightStyle = ScriptSafeLineHeightStyle
     )
 )
 

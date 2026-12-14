@@ -79,6 +79,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -90,6 +92,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.studenthelper.app.core.ui.R
+import com.studenthelper.app.core.ui.i18n.guidanceRes
+import com.studenthelper.app.core.ui.i18n.labelRes
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.concurrent.Executors
@@ -157,9 +162,9 @@ fun CameraQualityHudOverlay(
                         )
                         Text(
                             text = if (qualityState.hasAnalyzedFrame) {
-                                qualityState.lightingStatus.shortLabel
+                                stringResource(qualityState.lightingStatus.labelRes())
                             } else {
-                                "Checking light…"
+                                stringResource(R.string.camera_checking_light)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -207,9 +212,9 @@ fun CameraQualityHudOverlay(
                         )
                         Text(
                             text = when {
-                                isAssistingFocus -> "Focus Assist…"
-                                qualityState.hasAnalyzedFrame -> qualityState.focusStatus.shortLabel
-                                else -> "Checking focus…"
+                                isAssistingFocus -> stringResource(R.string.camera_focus_assist)
+                                qualityState.hasAnalyzedFrame -> stringResource(qualityState.focusStatus.labelRes())
+                                else -> stringResource(R.string.camera_checking_focus)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -263,9 +268,9 @@ fun CameraQualityHudOverlay(
                     )
                     Text(
                         text = if (isAssistingFocus) {
-                            "Focusing on subject automatically… hold still"
+                            stringResource(R.string.camera_focusing_subject)
                         } else {
-                            qualityState.primaryGuidance
+                            stringResource(qualityState.guidanceRes())
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
@@ -288,7 +293,7 @@ fun CameraQualityHudOverlay(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Turn On Torch")
+                                Text(stringResource(R.string.camera_turn_on_torch))
                             }
                         }
                         if (qualityState.needsFocusAssist) {
@@ -302,7 +307,7 @@ fun CameraQualityHudOverlay(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Focus Subject")
+                                Text(stringResource(R.string.camera_focus_subject))
                             }
                         }
                     }
@@ -317,7 +322,7 @@ fun CameraQualityHudOverlay(
  */
 @Composable
 fun SmartCameraCaptureDialog(
-    title: String = "Smart Camera",
+    title: String? = null,
     defaultUseFrontCamera: Boolean = false,
     onPhotoCaptured: (Uri) -> Unit,
     onDismiss: () -> Unit
@@ -350,7 +355,7 @@ fun SmartCameraCaptureDialog(
  */
 @Composable
 fun SmartCameraView(
-    title: String = "Smart Camera",
+    title: String? = null,
     defaultUseFrontCamera: Boolean = false,
     applySystemBarsPadding: Boolean = false,
     onDismiss: (() -> Unit)? = null,
@@ -359,6 +364,7 @@ fun SmartCameraView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -527,7 +533,7 @@ fun SmartCameraView(
                 }.onFailure { err ->
                     Toast.makeText(
                         context,
-                        "Camera unavailable: ${err.localizedMessage}",
+                        resources.getString(R.string.camera_unavailable, err.localizedMessage ?: ""),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -683,13 +689,13 @@ fun SmartCameraView(
                             IconButton(onClick = onDismiss) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Close camera",
+                                    contentDescription = stringResource(R.string.camera_cd_close),
                                     tint = Color.White
                                 )
                             }
                         }
                         Text(
-                            text = title,
+                            text = title ?: stringResource(R.string.camera_smart_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
@@ -715,7 +721,13 @@ fun SmartCameraView(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = if (autoFocusAssistEnabled) "Focus Assist ON" else "Focus Assist OFF",
+                                text = stringResource(
+                                    if (autoFocusAssistEnabled) {
+                                        R.string.camera_focus_assist_on
+                                    } else {
+                                        R.string.camera_focus_assist_off
+                                    }
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White
                             )
@@ -787,7 +799,9 @@ fun SmartCameraView(
                 ) {
                     Icon(
                         imageVector = if (torchEnabled) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
-                        contentDescription = if (torchEnabled) "Turn off torch" else "Turn on torch",
+                        contentDescription = stringResource(
+                            if (torchEnabled) R.string.camera_cd_torch_off else R.string.camera_cd_torch_on
+                        ),
                         tint = if (hasFlashUnit) Color.White else Color.Gray
                     )
                 }
@@ -801,7 +815,7 @@ fun SmartCameraView(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Cameraswitch,
-                        contentDescription = "Switch front or rear camera",
+                        contentDescription = stringResource(R.string.camera_cd_switch),
                         tint = Color.White
                     )
                 }
@@ -833,7 +847,10 @@ fun SmartCameraView(
                                         isCapturing = false
                                         Toast.makeText(
                                             context,
-                                            "Capture failed: ${exception.localizedMessage}",
+                                            resources.getString(
+                                                R.string.camera_capture_failed,
+                                                exception.localizedMessage ?: ""
+                                            ),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -867,7 +884,7 @@ fun SmartCameraView(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.CenterFocusStrong,
-                        contentDescription = "Focus on subject",
+                        contentDescription = stringResource(R.string.camera_cd_focus),
                         tint = Color.White
                     )
                 }
@@ -882,7 +899,7 @@ fun SmartCameraView(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
-                            contentDescription = "Import from gallery or folder",
+                            contentDescription = stringResource(R.string.camera_cd_import),
                             tint = Color.White
                         )
                     }

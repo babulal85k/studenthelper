@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.CropAspectOption
 import com.studenthelper.app.core.ui.components.CropBounds
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
@@ -90,6 +92,7 @@ import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
 import com.studenthelper.app.core.ui.components.PhotoEnhancer
 import com.studenthelper.app.core.ui.components.SizeQuickPreset
 import com.studenthelper.app.core.ui.components.SmartCameraCaptureDialog
+import com.studenthelper.app.core.ui.i18n.labelRes
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
 import android.graphics.Bitmap
@@ -172,7 +175,7 @@ fun PhotoStudioRoute(
 
     if (showSmartCamera) {
         SmartCameraCaptureDialog(
-            title = "Photo & Signature Camera",
+            title = stringResource(CoreUiR.string.photo_studio_camera_title),
             onPhotoCaptured = { capturedUri ->
                 showSmartCamera = false
                 isRecroppingExisting = false
@@ -199,7 +202,9 @@ fun PhotoStudioRoute(
             initialRotationDegrees = if (isRecroppingExisting) uiState.spec.rotationDegrees else 0,
             initialAspectOption = uiState.spec.aspectRatio.toCropAspectOption(),
             autoDetectOnOpen = !isRecroppingExisting,
-            title = if (isRecroppingExisting) "Adjust Crop" else "Smart Crop",
+            title = stringResource(
+                if (isRecroppingExisting) CoreUiR.string.crop_adjust_title else CoreUiR.string.crop_smart_title
+            ),
             onApplyCrop = { result ->
                 pendingCropUriString = null
                 val detectedLabel = result.detectedType.label
@@ -225,7 +230,7 @@ fun PhotoStudioRoute(
                         }.onFailure { err ->
                             Toast.makeText(
                                 context,
-                                err.localizedMessage ?: "Failed to crop document",
+                                err.localizedMessage ?: context.getString(CoreUiR.string.tools_crop_failed),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -336,7 +341,9 @@ fun PhotoStudioRoute(
                 putExtra(Intent.EXTRA_STREAM, shareUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share processed image"))
+            context.startActivity(
+                Intent.createChooser(intent, context.getString(CoreUiR.string.msg_share_doc_chooser))
+            )
         }
     )
 }
@@ -383,12 +390,12 @@ fun PhotoStudioScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Photo & Signature Studio") },
+                title = { Text(stringResource(CoreUiR.string.photo_studio_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(CoreUiR.string.action_back)
                         )
                     }
                 }
@@ -429,7 +436,7 @@ fun PhotoStudioScreen(
                     ) {
                         Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Camera")
+                        Text(stringResource(CoreUiR.string.action_camera))
                     }
                     OutlinedButton(
                         onClick = onPickSingleGallery,
@@ -437,7 +444,7 @@ fun PhotoStudioScreen(
                     ) {
                         Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gallery")
+                        Text(stringResource(CoreUiR.string.action_gallery))
                     }
                 }
                 Row(
@@ -450,7 +457,7 @@ fun PhotoStudioScreen(
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Folder")
+                        Text(stringResource(CoreUiR.string.action_folder))
                     }
                     OutlinedButton(
                         onClick = onPickBatchGallery,
@@ -458,7 +465,7 @@ fun PhotoStudioScreen(
                     ) {
                         Icon(Icons.Outlined.Collections, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Batch")
+                        Text(stringResource(CoreUiR.string.photo_studio_batch))
                     }
                 }
             }
@@ -479,16 +486,16 @@ fun PhotoStudioScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (uiState.selectedUris.size == 1) {
-                                        "Source preview (original preserved)"
+                                        stringResource(CoreUiR.string.photo_studio_cd_source)
                                     } else {
-                                        "Batch queue: ${uiState.selectedUris.size} images selected"
+                                        "${stringResource(CoreUiR.string.photo_studio_batch)}: ${uiState.selectedUris.size}"
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 uiState.detectedImageTypeLabel?.let { label ->
                                     Text(
-                                        text = "Auto-detected: $label",
+                                        text = stringResource(CoreUiR.string.crop_auto_detected, label),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.secondary
                                     )
@@ -497,7 +504,7 @@ fun PhotoStudioScreen(
                                     val wPct = ((rect.right - rect.left) * 100).roundToInt()
                                     val hPct = ((rect.bottom - rect.top) * 100).roundToInt()
                                     Text(
-                                        text = "Crop: ${wPct}% × ${hPct}% • Rotation: ${uiState.spec.rotationDegrees}°",
+                                        text = "${stringResource(CoreUiR.string.action_crop)}: ${wPct}% × ${hPct}% • ${uiState.spec.rotationDegrees}°",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -510,26 +517,26 @@ fun PhotoStudioScreen(
                                         Button(onClick = onToggleQuickAutoEnhance) {
                                             Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Enhanced")
+                                            Text(stringResource(CoreUiR.string.action_enhanced))
                                         }
                                     } else {
                                         OutlinedButton(onClick = onToggleQuickAutoEnhance) {
                                             Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Enhance")
+                                            Text(stringResource(CoreUiR.string.action_enhance))
                                         }
                                     }
                                     OutlinedButton(onClick = onCropSelectedImage) {
                                         Icon(Icons.Outlined.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Crop")
+                                        Text(stringResource(CoreUiR.string.action_crop))
                                     }
                                 }
                             }
                         }
                         DownsampledImagePreview(
                             modelUri = uiState.selectedUris.first(),
-                            contentDescription = "Selected source image",
+                            contentDescription = stringResource(CoreUiR.string.photo_studio_cd_source),
                             cropRect = uiState.spec.cropRect,
                             rotationDegrees = uiState.spec.rotationDegrees,
                             enhancePreset = uiState.spec.enhancePreset,
@@ -552,7 +559,10 @@ fun PhotoStudioScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Offline Quick Presets", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(CoreUiR.string.photo_studio_presets_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -574,13 +584,16 @@ fun PhotoStudioScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Dimensions, Format & Size Limit", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_dims_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = uiState.widthInput,
                             onValueChange = onWidthChanged,
-                            label = { Text("Width (px)") },
+                            label = { Text(stringResource(CoreUiR.string.editor_px_width)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -588,7 +601,7 @@ fun PhotoStudioScreen(
                         OutlinedTextField(
                             value = uiState.heightInput,
                             onValueChange = onHeightChanged,
-                            label = { Text("Height (px)") },
+                            label = { Text(stringResource(CoreUiR.string.editor_px_height)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -600,7 +613,7 @@ fun PhotoStudioScreen(
                         unit = uiState.sizeUnit,
                         onSizeInputChanged = onMaxKbChanged,
                         onUnitChanged = onSizeUnitChanged,
-                        label = "Max Size",
+                        label = stringResource(CoreUiR.string.photo_studio_max_size),
                         quickPresets = listOf(
                             SizeQuickPreset("20 KB", "20", FileSizeUnit.KB),
                             SizeQuickPreset("50 KB", "50", FileSizeUnit.KB),
@@ -615,7 +628,7 @@ fun PhotoStudioScreen(
                         OutlinedTextField(
                             value = uiState.minKbInput,
                             onValueChange = onMinKbChanged,
-                            label = { Text("Min Size (${uiState.sizeUnit.label})") },
+                            label = { Text(stringResource(CoreUiR.string.photo_studio_min_size, uiState.sizeUnit.label)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -623,8 +636,8 @@ fun PhotoStudioScreen(
                         OutlinedTextField(
                             value = uiState.outputFileNameInput,
                             onValueChange = onOutputFileNameChanged,
-                            label = { Text("File Name (Rename)") },
-                            placeholder = { Text("e.g. passport_photo") },
+                            label = { Text(stringResource(CoreUiR.string.photo_studio_filename)) },
+                            placeholder = { Text(stringResource(CoreUiR.string.photo_studio_placeholder_name)) },
                             singleLine = true,
                             modifier = Modifier.weight(1.3f)
                         )
@@ -635,14 +648,20 @@ fun PhotoStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Enforce exact pixel dimensions", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(CoreUiR.string.photo_studio_enforce_dims),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Switch(
                             checked = uiState.spec.lockExactDimensions,
                             onCheckedChange = onToggleLockExact
                         )
                     }
 
-                    Text("Output Format", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_output_format),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ImageOutputFormat.entries.forEach { format ->
                             FilterChip(
@@ -653,7 +672,10 @@ fun PhotoStudioScreen(
                         }
                     }
 
-                    Text("Aspect Ratio & Rotation (${uiState.spec.rotationDegrees}°)", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_aspect_rot, uiState.spec.rotationDegrees.toString()),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -668,12 +690,12 @@ fun PhotoStudioScreen(
                         OutlinedButton(onClick = onRotateClockwise) {
                             Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Rotate 90°")
+                            Text(stringResource(CoreUiR.string.photo_studio_rotate_90))
                         }
                     }
 
                     Text(
-                        text = "Crop Margins: H ${(uiState.cropInsetHorizontal * 100).roundToInt()}%, V ${(uiState.cropInsetVertical * 100).roundToInt()}%",
+                        text = "${stringResource(CoreUiR.string.action_crop)}: ${(uiState.cropInsetHorizontal * 100).roundToInt()}%, ${(uiState.cropInsetVertical * 100).roundToInt()}%",
                         style = MaterialTheme.typography.labelMedium
                     )
                     Slider(
@@ -694,9 +716,15 @@ fun PhotoStudioScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Enhancements, Background & Signature Cleanup", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_enhance_section),
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-                    Text("Photo Enhance (Offline)", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_enhance_offline),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -705,12 +733,15 @@ fun PhotoStudioScreen(
                             FilterChip(
                                 selected = uiState.spec.enhancePreset == preset,
                                 onClick = { onEnhancePresetSelected(preset) },
-                                label = { Text(preset.label) }
+                                label = { Text(stringResource(preset.labelRes())) }
                             )
                         }
                     }
 
-                    Text("Background Replacement", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(CoreUiR.string.photo_studio_bg_title),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -729,7 +760,7 @@ fun PhotoStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Signature cleanup (white paper + dark ink)")
+                        Text(stringResource(CoreUiR.string.photo_studio_sig_cleanup))
                         Switch(
                             checked = uiState.spec.signatureCleanup,
                             onCheckedChange = onSignatureCleanupChanged
@@ -737,7 +768,12 @@ fun PhotoStudioScreen(
                     }
 
                     if (uiState.spec.signatureCleanup) {
-                        Text("Cleanup Threshold: ${uiState.spec.signatureThreshold}")
+                        Text(
+                            stringResource(
+                                CoreUiR.string.photo_studio_sig_threshold,
+                                uiState.spec.signatureThreshold.toString()
+                            )
+                        )
                         Slider(
                             value = uiState.spec.signatureThreshold.toFloat(),
                             onValueChange = { onSignatureThresholdChanged(it.roundToInt()) },
@@ -750,35 +786,55 @@ fun PhotoStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Grayscale")
+                        Text(stringResource(CoreUiR.string.editor_grayscale))
                         Switch(
                             checked = uiState.spec.grayscale,
                             onCheckedChange = onGrayscaleChanged
                         )
                     }
 
-                    Text("Brightness (${(uiState.spec.brightness * 100).roundToInt()}%)")
+                    Text(
+                        stringResource(
+                            CoreUiR.string.photo_studio_brightness_val,
+                            (uiState.spec.brightness * 100).roundToInt().toString()
+                        )
+                    )
                     Slider(
                         value = uiState.spec.brightness,
                         onValueChange = onBrightnessChanged,
                         valueRange = -0.5f..0.5f
                     )
 
-                    Text("Contrast (${String.format("%.2f", uiState.spec.contrast)}x)")
+                    Text(
+                        stringResource(
+                            CoreUiR.string.photo_studio_contrast_val,
+                            String.format("%.2f", uiState.spec.contrast)
+                        )
+                    )
                     Slider(
                         value = uiState.spec.contrast,
                         onValueChange = onContrastChanged,
                         valueRange = 0.5f..2.0f
                     )
 
-                    Text("Sharpness (${(uiState.spec.sharpness * 100).roundToInt()}%)")
+                    Text(
+                        stringResource(
+                            CoreUiR.string.photo_studio_sharpness_val,
+                            (uiState.spec.sharpness * 100).roundToInt().toString()
+                        )
+                    )
                     Slider(
                         value = uiState.spec.sharpness,
                         onValueChange = onSharpnessChanged,
                         valueRange = 0f..1f
                     )
 
-                    Text("Color Saturation (${(uiState.spec.saturation * 100).roundToInt()}%)")
+                    Text(
+                        stringResource(
+                            CoreUiR.string.photo_studio_saturation_val,
+                            (uiState.spec.saturation * 100).roundToInt().toString()
+                        )
+                    )
                     Slider(
                         value = uiState.spec.saturation,
                         onValueChange = onSaturationChanged,
@@ -802,13 +858,13 @@ fun PhotoStudioScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Encoding…")
+                    Text(stringResource(CoreUiR.string.photo_studio_encoding))
                 } else {
                     Text(
                         if (uiState.selectedUris.size > 1) {
-                            "Process ${uiState.selectedUris.size} Images"
+                            "${stringResource(CoreUiR.string.photo_studio_batch)} (${uiState.selectedUris.size})"
                         } else {
-                            "Process & Verify Output"
+                            stringResource(CoreUiR.string.action_apply)
                         }
                     )
                 }
@@ -817,7 +873,11 @@ fun PhotoStudioScreen(
             uiState.batchProgress?.let { progress ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Batch progress: ${progress.completedCount} / ${progress.totalCount}",
+                        text = stringResource(
+                            CoreUiR.string.pdf_batch_progress,
+                            progress.completedCount.toString(),
+                            progress.totalCount.toString()
+                        ),
                         style = MaterialTheme.typography.labelMedium
                     )
                     LinearProgressIndicator(
@@ -871,7 +931,10 @@ fun PhotoStudioScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Output Preview", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(CoreUiR.string.photo_studio_output_preview),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(
                             text = "${output.widthPx} × ${output.heightPx} px • ${FileSizeConverter.formatBytes(output.sizeBytes)} • ${output.format.label}",
                             style = MaterialTheme.typography.bodyMedium,
@@ -879,7 +942,7 @@ fun PhotoStudioScreen(
                         )
                         DownsampledImagePreview(
                             modelUri = Uri.fromFile(output.outputFile),
-                            contentDescription = "Processed output image",
+                            contentDescription = stringResource(CoreUiR.string.photo_studio_cd_output),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(180.dp)
@@ -898,7 +961,7 @@ fun PhotoStudioScreen(
                             ) {
                                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Save")
+                                Text(stringResource(CoreUiR.string.action_save))
                             }
                             OutlinedButton(
                                 onClick = { onShareClick(output) },
@@ -906,7 +969,7 @@ fun PhotoStudioScreen(
                             ) {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share")
+                                Text(stringResource(CoreUiR.string.action_share))
                             }
                         }
                     }

@@ -18,10 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R
 
 data class SizeQuickPreset(
     val label: String,
@@ -47,10 +49,11 @@ fun FileSizeTargetRow(
     unit: FileSizeUnit,
     onSizeInputChanged: (String) -> Unit,
     onUnitChanged: (FileSizeUnit) -> Unit,
-    label: String = "Target Max Size",
+    label: String? = null,
     quickPresets: List<SizeQuickPreset> = DefaultDocumentSizePresets,
     modifier: Modifier = Modifier
 ) {
+    val resolvedLabel = label ?: stringResource(R.string.editor_target_max_size)
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -68,8 +71,18 @@ fun FileSizeTargetRow(
                         onSizeInputChanged(filtered)
                     }
                 },
-                label = { Text("$label (${unit.label})") },
-                placeholder = { Text(if (unit == FileSizeUnit.KB) "e.g. 200" else "e.g. 1.5") },
+                label = { Text("$resolvedLabel (${unit.label})") },
+                placeholder = {
+                    Text(
+                        stringResource(
+                            if (unit == FileSizeUnit.KB) {
+                                R.string.filesize_placeholder_kb
+                            } else {
+                                R.string.filesize_placeholder_mb
+                            }
+                        )
+                    )
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.weight(1.3f)
@@ -122,7 +135,7 @@ fun FileSizeTargetRow(
         val parsedBytes = FileSizeConverter.parseToBytes(sizeInput, unit)
         if (parsedBytes != null) {
             Text(
-                text = "Target limit: ${FileSizeConverter.formatBytes(parsedBytes)}",
+                text = stringResource(R.string.filesize_target_limit, FileSizeConverter.formatBytes(parsedBytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )

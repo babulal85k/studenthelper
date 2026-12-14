@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +75,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.CropAspectOption
 import com.studenthelper.app.core.ui.components.DetectedImageType
 import com.studenthelper.app.core.ui.components.ImageCropDialog
@@ -80,6 +83,7 @@ import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
 import com.studenthelper.app.core.ui.components.PhotoEnhancer
 import com.studenthelper.app.core.ui.components.SmartCameraView
+import com.studenthelper.app.core.ui.i18n.labelRes
 import com.studenthelper.app.feature.tools.photoeditor.presentation.OpenImageDocumentContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,6 +111,7 @@ fun ToolsHubScreen(
     onOpenIdCardStudio: (initialImageUri: String?) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var hasCameraPermission by remember {
@@ -139,7 +144,7 @@ fun ToolsHubScreen(
             imageUri = cropUri,
             initialAspectOption = CropAspectOption.FREE,
             autoDetectOnOpen = true,
-            title = "Smart Crop",
+            title = stringResource(CoreUiR.string.crop_smart_title),
             onApplyCrop = { result ->
                 pendingCropUriString = null
                 scope.launch {
@@ -160,7 +165,7 @@ fun ToolsHubScreen(
                     }.onFailure { err ->
                         Toast.makeText(
                             context,
-                            err.localizedMessage ?: "Failed to crop image",
+                            err.localizedMessage ?: resources.getString(CoreUiR.string.tools_crop_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -221,9 +226,15 @@ fun ToolsHubScreen(
                         putExtra(Intent.EXTRA_STREAM, shareUri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(Intent.createChooser(intent, "Share captured image"))
+                    context.startActivity(
+                        Intent.createChooser(intent, resources.getString(CoreUiR.string.tools_share_captured))
+                    )
                 }.onFailure { err ->
-                    Toast.makeText(context, err.localizedMessage ?: "Share failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        err.localizedMessage ?: resources.getString(CoreUiR.string.msg_share_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             },
             onDismiss = { capturedResult = null }
@@ -244,7 +255,7 @@ fun ToolsHubScreen(
             if (hasCameraPermission) {
                 if (pendingCropUriString == null) {
                     SmartCameraView(
-                        title = "Smart Camera",
+                        title = stringResource(CoreUiR.string.camera_smart_title),
                         applySystemBarsPadding = false,
                         onDismiss = null,
                         onOpenGallery = { folderImagePicker.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES) },
@@ -280,37 +291,37 @@ fun ToolsHubScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ToolDockButton(
-                    label = "Editor",
+                    label = stringResource(CoreUiR.string.tools_dock_editor),
                     icon = Icons.Outlined.Tune,
                     onClick = { onOpenPhotoEditor(null) },
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "Print",
+                    label = stringResource(CoreUiR.string.tools_dock_print),
                     icon = Icons.Outlined.Print,
                     onClick = { onOpenPrintStudio(null) },
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "Photo",
+                    label = stringResource(CoreUiR.string.tools_dock_photo),
                     icon = Icons.Outlined.PhotoCamera,
                     onClick = { onOpenPhotoStudio(null) },
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "Scan",
+                    label = stringResource(CoreUiR.string.tools_dock_scan),
                     icon = Icons.Outlined.DocumentScanner,
                     onClick = { onOpenScanner(null) },
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "PDF",
+                    label = stringResource(CoreUiR.string.tools_dock_pdf),
                     icon = Icons.Outlined.PictureAsPdf,
                     onClick = { onOpenPdfWorkstation(null) },
                     modifier = Modifier.weight(1f)
                 )
                 ToolDockButton(
-                    label = "ID Card",
+                    label = stringResource(CoreUiR.string.tools_dock_id_card),
                     icon = Icons.Outlined.Badge,
                     onClick = { onOpenIdCardStudio(null) },
                     modifier = Modifier.weight(1f)
@@ -348,12 +359,12 @@ private fun CameraPermissionPlaceholder(
                     modifier = Modifier.size(44.dp)
                 )
                 Text(
-                    text = "Smart Camera with Live Lighting & Focus Assist",
+                    text = stringResource(CoreUiR.string.camera_permission_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Grant camera access for real-time lighting checks, automatic subject focus assist, and auto Document/Person crop. Everything stays 100% offline.",
+                    text = stringResource(CoreUiR.string.camera_permission_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -363,7 +374,7 @@ private fun CameraPermissionPlaceholder(
                 ) {
                     Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Enable Smart Camera")
+                    Text(stringResource(CoreUiR.string.camera_enable_btn))
                 }
                 OutlinedButton(
                     onClick = onPickFromFolder,
@@ -371,7 +382,7 @@ private fun CameraPermissionPlaceholder(
                 ) {
                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import Image from Folder")
+                    Text(stringResource(CoreUiR.string.camera_import_folder_btn))
                 }
             }
         }
@@ -473,7 +484,12 @@ private fun CapturedImageHandoffDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Ready (${image.detectedType.label})")
+            Text(
+                stringResource(
+                    CoreUiR.string.camera_handoff_ready,
+                    stringResource(image.detectedType.labelRes())
+                )
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -488,7 +504,7 @@ private fun CapturedImageHandoffDialog(
                     if (bmp != null) {
                         Image(
                             bitmap = bmp,
-                            contentDescription = "Captured and cropped preview",
+                            contentDescription = stringResource(CoreUiR.string.tools_cd_preview),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit
                         )
@@ -509,7 +525,7 @@ private fun CapturedImageHandoffDialog(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Photo Enhance",
+                        text = stringResource(CoreUiR.string.enhance_label),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -524,7 +540,7 @@ private fun CapturedImageHandoffDialog(
                         FilterChip(
                             selected = selectedEnhance == preset,
                             onClick = { selectedEnhance = preset },
-                            label = { Text(preset.label) }
+                            label = { Text(stringResource(preset.labelRes())) }
                         )
                     }
                 }
@@ -536,7 +552,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Pro Photo & Document Editor")
+                    Text(stringResource(CoreUiR.string.camera_handoff_pro_editor))
                 }
                 FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenPrintStudio) },
@@ -545,7 +561,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Passport Photo Print Studio")
+                    Text(stringResource(CoreUiR.string.camera_handoff_print_studio))
                 }
                 FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenPhotoStudio) },
@@ -554,7 +570,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Resize & Compress (Photo Studio)")
+                    Text(stringResource(CoreUiR.string.camera_handoff_photo_studio))
                 }
                 FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenPdfWorkstation) },
@@ -563,7 +579,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Convert to PDF")
+                    Text(stringResource(CoreUiR.string.camera_handoff_convert_pdf))
                 }
                 FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenScanner) },
@@ -572,7 +588,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Enhance & OCR (Scanner)")
+                    Text(stringResource(CoreUiR.string.camera_handoff_scanner))
                 }
                 FilledTonalButton(
                     onClick = { resolveUriAndRun(onOpenIdCardStudio) },
@@ -581,7 +597,7 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("ID Card Print Studio (Aadhaar / PAN)")
+                    Text(stringResource(CoreUiR.string.camera_handoff_id_studio))
                 }
                 OutlinedButton(
                     onClick = { resolveUriAndRun(onShare) },
@@ -590,13 +606,13 @@ private fun CapturedImageHandoffDialog(
                 ) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share Image")
+                    Text(stringResource(CoreUiR.string.camera_handoff_share))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Retake")
+                Text(stringResource(CoreUiR.string.action_retake))
             }
         }
     )

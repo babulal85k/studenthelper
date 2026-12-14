@@ -28,6 +28,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += setOf(
                 // Unused BouncyCastle Post-Quantum Crypto tables pulled transitively by pdfbox-android
@@ -37,8 +40,22 @@ android {
                 "META-INF/DEPENDENCIES",
                 "META-INF/AL2.0",
                 "META-INF/LGPL2.1",
+                "META-INF/versions/9/previous-compilation-data.bin",
                 "DebugProbesKt.bin"
             )
+        }
+    }
+
+    bundle {
+        language {
+            // Preserve all 14 Indian languages + English in every Play Store install for offline switching
+            enableSplit = false
+        }
+        density {
+            enableSplit = true
+        }
+        abi {
+            enableSplit = true
         }
     }
 
@@ -47,13 +64,22 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            optimization {
+                enable = true
+            }
+            proguardFiles("proguard-rules.pro")
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
+            vcsInfo {
+                include = false
+            }
         }
+    }
+
+    lint {
+        checkReleaseBuilds = true
+        abortOnError = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.ToolsStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +50,8 @@ data class PdfWorkstationUiState(
 
 @HiltViewModel
 class PdfWorkstationViewModel @Inject constructor(
-    private val engine: PdfWorkstationEngine
+    private val engine: PdfWorkstationEngine,
+    private val strings: ToolsStrings
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PdfWorkstationUiState())
@@ -217,7 +220,7 @@ class PdfWorkstationViewModel @Inject constructor(
     fun mergeSelectedPdfs() {
         val uris = _uiState.value.selectedMergePdfUris
         if (uris.size < 2) {
-            _uiState.update { it.copy(errorMessage = "Select at least 2 PDF files to merge.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.pdf_error_merge_two)) }
             return
         }
         runPdfOp { engine.mergePdfs(uris) }
@@ -249,7 +252,7 @@ class PdfWorkstationViewModel @Inject constructor(
         val pdf = _uiState.value.activePdf ?: return
         val pages = engine.parseOneBasedPageList(_uiState.value.pageListInput, pdf.pageCount)
         if (pages.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Enter valid page numbers (e.g. 1, 3-5).") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.pdf_error_valid_pages)) }
             return
         }
         runPdfOp { engine.extractPages(pdf.workingCopyFile, pages) }
@@ -259,7 +262,7 @@ class PdfWorkstationViewModel @Inject constructor(
         val pdf = _uiState.value.activePdf ?: return
         val pages = engine.parseOneBasedPageList(_uiState.value.pageListInput, pdf.pageCount).toSet()
         if (pages.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Enter valid page numbers to delete.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.pdf_error_delete_pages)) }
             return
         }
         runPdfOp { engine.deletePages(pdf.workingCopyFile, pages) }
@@ -271,7 +274,7 @@ class PdfWorkstationViewModel @Inject constructor(
             .split(',')
             .mapNotNull { it.trim().toIntOrNull() }
         if (order.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Enter comma-separated page order (e.g. 3, 1, 2).") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.pdf_error_reorder_pages)) }
             return
         }
         runPdfOp { engine.reorderPages(pdf.workingCopyFile, order) }
@@ -306,7 +309,12 @@ class PdfWorkstationViewModel @Inject constructor(
                     engine.saveToDownloads(file, mime)
                 }
                 _uiState.update {
-                    it.copy(savedMessage = "Saved ${result.outputFiles.size} file(s) to Downloads/ExamSaathi.")
+                    it.copy(
+                        savedMessage = strings.get(
+                            CoreUiR.string.status_saved_downloads,
+                            result.outputFiles.firstOrNull()?.name ?: "${result.outputFiles.size}"
+                        )
+                    )
                 }
             } catch (t: Throwable) {
                 _uiState.update {

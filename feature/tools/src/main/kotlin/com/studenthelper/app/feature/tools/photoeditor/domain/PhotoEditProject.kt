@@ -1,10 +1,12 @@
 package com.studenthelper.app.feature.tools.photoeditor.domain
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 /**
  * Normalized 2D point in [0f..1f] relative to the current image dimensions.
  */
+@Immutable
 @Serializable
 data class EditorPoint(
     val x: Float,
@@ -16,6 +18,7 @@ data class EditorPoint(
 /**
  * Four-corner polygon for perspective warp or manual document boundary selection.
  */
+@Immutable
 @Serializable
 data class PerspectiveQuad(
     val topLeft: EditorPoint = EditorPoint(0f, 0f),
@@ -53,6 +56,7 @@ enum class CropAspectPreset(val label: String, val ratioWidthToHeight: Float?) {
     SQUARE("1:1", 1f)
 }
 
+@Immutable
 @Serializable
 data class CropTransformSpec(
     val quad: PerspectiveQuad = PerspectiveQuad.FULL,
@@ -76,6 +80,7 @@ enum class EditorFilterPreset(val label: String) {
     COOL_CLEAR("Cool")
 }
 
+@Immutable
 @Serializable
 data class PhotoAdjustments(
     val brightness: Float = 0f,            // -1f..+1f
@@ -119,6 +124,7 @@ enum class EditorBackgroundMode(val label: String) {
     TRANSPARENT("Transparent")
 }
 
+@Immutable
 @Serializable
 data class BackgroundSettings(
     val mode: EditorBackgroundMode = EditorBackgroundMode.ORIGINAL,
@@ -135,6 +141,7 @@ enum class EditorTextFont(val label: String) {
     BOLD_SANS("Bold")
 }
 
+@Immutable
 @Serializable
 data class TextAnnotationLayer(
     val id: String,
@@ -155,6 +162,7 @@ enum class BrushStrokeMode {
     DRAW_ANNOTATION
 }
 
+@Immutable
 @Serializable
 data class EditorBrushStroke(
     val id: String,
@@ -177,6 +185,7 @@ enum class DpiOperationMode(val label: String) {
     RESAMPLE_PIXELS("Resample Image to Target Pixels")
 }
 
+@Immutable
 @Serializable
 data class DpiDimensionSettings(
     val dpi: Int = 300,
@@ -224,6 +233,7 @@ enum class TargetSizeUnit(val label: String, val bytesMultiplier: Long) {
     MB("MB", 1024L * 1024L)
 }
 
+@Immutable
 @Serializable
 data class CompressionExportSettings(
     val format: EditorExportFormat = EditorExportFormat.JPEG,
@@ -249,6 +259,7 @@ data class CompressionExportSettings(
  * Complete serializable non-destructive editing project.
  * The original image at [sourceUriString] is never overwritten.
  */
+@Immutable
 @Serializable
 data class PhotoEditProject(
     val projectId: String = "project_${System.currentTimeMillis()}",

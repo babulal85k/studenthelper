@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$dଟି ଏନ୍‌କ୍ରିପ୍ଟେଡ୍ ଦସ୍ତାବିଜ୍</item>
+        <item quantity="other">%1$dଟି ଏନ୍‌କ୍ରିପ୍ଟେଡ୍ ଦସ୍ତାବିଜ୍</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$dଟି ସ୍କାନ୍ ପୃଷ୍ଠା</item>
+        <item quantity="other">%1$dଟି ସ୍କାନ୍ ପୃଷ୍ଠା</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$dଟି ଫଟୋ ବଛାଗଲା</item>
+        <item quantity="other">%1$dଟି ଫଟୋ ବଛାଗଲା</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$dଟି ଫଟୋ</item>
+        <item quantity="other">%1$dଟି ଫଟୋ</item>
+    </plurals>
+</resources>

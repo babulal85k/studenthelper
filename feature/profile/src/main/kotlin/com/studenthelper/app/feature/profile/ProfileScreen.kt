@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -38,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -54,21 +57,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.common.LocaleFormatter
 import com.studenthelper.app.core.datastore.ThemeMode
 import com.studenthelper.app.core.model.DocumentCategory
 import com.studenthelper.app.core.model.DocumentVaultItem
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.SupportedLanguage
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.EmptyStateCard
+import com.studenthelper.app.core.ui.i18n.LocalAppLanguage
+import com.studenthelper.app.core.ui.i18n.labelRes
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
 fun ProfileRoute(
@@ -78,6 +84,8 @@ fun ProfileRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val shareChooserTitle = stringResource(CoreUiR.string.msg_share_doc_chooser)
+    val shareFailedLabel = stringResource(CoreUiR.string.msg_share_failed)
     var pendingImportCategory by remember { mutableStateOf(DocumentCategory.ID_PROOF) }
 
     val vaultFilePicker = rememberLauncherForActivityResult(
@@ -100,9 +108,13 @@ fun ProfileRoute(
                 putExtra(Intent.EXTRA_STREAM, contentUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share document"))
+            context.startActivity(Intent.createChooser(intent, shareChooserTitle))
         }.onFailure { err ->
-            Toast.makeText(context, err.localizedMessage ?: "Share failed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                err.localizedMessage ?: shareFailedLabel,
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -157,13 +169,19 @@ fun ProfileScreen(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var renameTarget by remember { mutableStateOf<DocumentVaultItem?>(null) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appMetadata = remember(context) { readAppBuildMetadata(context) }
+    val langTag = LocalAppLanguage.current.code
+    val vaultCountStr = LocaleFormatter.formatCount(uiState.vaultDocuments.size, langTag)
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = selectedTab) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Vault (${uiState.vaultDocuments.size})") },
+                text = { Text(stringResource(CoreUiR.string.tab_vault_count, vaultCountStr), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 icon = { Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
             Tab(
@@ -172,13 +190,13 @@ fun ProfileScreen(
                     selectedTab = 1
                     onRefreshHistory()
                 },
-                text = { Text("Print History") },
+                text = { Text(stringResource(CoreUiR.string.tab_print_history), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 icon = { Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("Settings") },
+                text = { Text(stringResource(CoreUiR.string.tab_settings), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 icon = { Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
         }
@@ -199,7 +217,7 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = onDismissBanner) { Text("OK") }
+                    TextButton(onClick = onDismissBanner) { Text(stringResource(CoreUiR.string.action_ok)) }
                 }
             }
         }
@@ -221,12 +239,12 @@ fun ProfileScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Encrypted Local Document Vault",
+                                    text = stringResource(CoreUiR.string.vault_header_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Encrypted on-device with Android Keystore AES-256-GCM. Never uploaded to any server.",
+                                    text = stringResource(CoreUiR.string.vault_header_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -236,7 +254,7 @@ fun ProfileScreen(
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Add Document to Encrypted Vault")
+                                    Text(stringResource(CoreUiR.string.vault_add_button))
                                 }
                             }
                         }
@@ -250,13 +268,13 @@ fun ProfileScreen(
                             FilterChip(
                                 selected = uiState.selectedCategory == null,
                                 onClick = { onSelectCategory(null) },
-                                label = { Text("All") }
+                                label = { Text(stringResource(CoreUiR.string.filter_all)) }
                             )
                             DocumentCategory.entries.forEach { cat ->
                                 FilterChip(
                                     selected = uiState.selectedCategory == cat,
                                     onClick = { onSelectCategory(cat) },
-                                    label = { Text(cat.displayName) }
+                                    label = { Text(stringResource(cat.labelRes())) }
                                 )
                             }
                         }
@@ -265,8 +283,8 @@ fun ProfileScreen(
                     if (uiState.vaultDocuments.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                title = "No encrypted documents yet",
-                                subtitle = "Store passport photos, signatures, Aadhaar/PAN scans, or PDFs securely on this device."
+                                title = stringResource(CoreUiR.string.vault_empty_title),
+                                subtitle = stringResource(CoreUiR.string.vault_empty_subtitle)
                             )
                         }
                     } else {
@@ -281,19 +299,19 @@ fun ProfileScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(doc.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            text = "${doc.category.displayName} • ${FileSizeConverter.formatBytes(doc.sizeBytes)}",
+                                            text = "${stringResource(doc.category.labelRes())} • ${FileSizeConverter.formatBytes(doc.sizeBytes)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     IconButton(onClick = { renameTarget = doc }) {
-                                        Icon(Icons.Outlined.Edit, contentDescription = "Rename")
+                                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(CoreUiR.string.action_rename))
                                     }
                                     IconButton(onClick = { onShareVaultItem(doc) }) {
-                                        Icon(Icons.Outlined.Share, contentDescription = "Share")
+                                        Icon(Icons.Outlined.Share, contentDescription = stringResource(CoreUiR.string.action_share))
                                     }
                                     IconButton(onClick = { onDeleteVaultItem(doc.id) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(CoreUiR.string.action_delete))
                                     }
                                 }
                             }
@@ -315,12 +333,12 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Local Print & Export History",
+                                text = stringResource(CoreUiR.string.history_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             IconButton(onClick = onRefreshHistory) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh history")
+                                Icon(Icons.Outlined.Refresh, contentDescription = stringResource(CoreUiR.string.history_refresh_cd))
                             }
                         }
                     }
@@ -328,15 +346,14 @@ fun ProfileScreen(
                     if (uiState.printHistoryFiles.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                title = "No exported sheets or documents yet",
-                                subtitle = "Exports from Print Studio, ID Card Studio, Photo Editor, and PDF Workstation appear here."
+                                title = stringResource(CoreUiR.string.history_empty_title),
+                                subtitle = stringResource(CoreUiR.string.history_empty_subtitle)
                             )
                         }
                     } else {
                         items(uiState.printHistoryFiles, key = { it.file.absolutePath }) { item ->
-                            val dateStr = remember(item.lastModifiedEpochMs) {
-                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                    .format(Date(item.lastModifiedEpochMs))
+                            val dateStr = remember(item.lastModifiedEpochMs, langTag) {
+                                LocaleFormatter.formatDateTime(item.lastModifiedEpochMs, langTag)
                             }
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -346,16 +363,16 @@ fun ProfileScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(item.file.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            text = "${item.sourceLabel} • ${FileSizeConverter.formatBytes(item.sizeBytes)} • $dateStr",
+                                            text = "${stringResource(item.sourceLabelRes)} • ${FileSizeConverter.formatBytes(item.sizeBytes)} • $dateStr",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     IconButton(onClick = { onShareHistoryItem(item) }) {
-                                        Icon(Icons.Outlined.Share, contentDescription = "Share")
+                                        Icon(Icons.Outlined.Share, contentDescription = stringResource(CoreUiR.string.action_share))
                                     }
                                     IconButton(onClick = { onDeleteHistoryItem(item) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(CoreUiR.string.action_delete))
                                     }
                                 }
                             }
@@ -376,13 +393,21 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(CoreUiR.string.settings_appearance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     ThemeMode.entries.forEach { mode ->
+                                        val modeRes = when (mode) {
+                                            ThemeMode.SYSTEM -> CoreUiR.string.theme_system
+                                            ThemeMode.LIGHT -> CoreUiR.string.theme_light
+                                            ThemeMode.DARK -> CoreUiR.string.theme_dark
+                                        }
                                         FilterChip(
                                             selected = uiState.preferences.themeMode == mode,
                                             onClick = { onThemeModeChanged(mode) },
-                                            label = { Text(mode.name.lowercase().replaceFirstChar(Char::uppercase)) }
+                                            label = { Text(stringResource(modeRes)) }
                                         )
                                     }
                                 }
@@ -391,7 +416,11 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Dynamic Material You Colors", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = stringResource(CoreUiR.string.settings_dynamic_color),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Switch(
                                         checked = uiState.preferences.dynamicColorEnabled,
                                         onCheckedChange = onDynamicColorChanged
@@ -407,8 +436,11 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Default Print Resolution (DPI)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(CoreUiR.string.settings_default_dpi), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     listOf(150, 200, 300, 600).forEach { dpi ->
                                         FilterChip(
                                             selected = uiState.preferences.defaultPrintDpi == dpi,
@@ -427,7 +459,7 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(CoreUiR.string.settings_language), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -451,16 +483,35 @@ fun ProfileScreen(
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Standalone Offline Privacy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(CoreUiR.string.settings_offline_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "StudentHelper operates completely offline. No backend server, no user tracking, and no cloud uploads of your photographs or ID cards.",
+                                    text = stringResource(CoreUiR.string.settings_offline_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                OutlinedButton(
+                                    onClick = { showPrivacyPolicy = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Outlined.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(CoreUiR.string.privacy_policy_view_btn))
+                                }
                             }
                         }
+                    }
+
+                    item {
+                        HelpSupportCard(metadata = appMetadata)
+                    }
+
+                    item {
+                        AboutDeveloperCard(
+                            metadata = appMetadata,
+                            onViewPrivacyPolicy = { showPrivacyPolicy = true }
+                        )
                     }
                 }
             }
@@ -471,12 +522,12 @@ fun ProfileScreen(
         var draft by remember(target.id) { mutableStateOf(target.title) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename Vault Document") },
+            title = { Text(stringResource(CoreUiR.string.vault_rename_title)) },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("Document name") },
+                    label = { Text(stringResource(CoreUiR.string.vault_doc_name_label)) },
                     singleLine = true
                 )
             },
@@ -484,11 +535,16 @@ fun ProfileScreen(
                 Button(onClick = {
                     onRenameVaultItem(target.id, draft)
                     renameTarget = null
-                }) { Text("Save") }
+                }) { Text(stringResource(CoreUiR.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { renameTarget = null }) { Text(stringResource(CoreUiR.string.action_cancel)) }
             }
         )
+    }
+
+    if (showPrivacyPolicy) {
+        PrivacyPolicyDialog(onDismiss = { showPrivacyPolicy = false })
+    }
     }
 }

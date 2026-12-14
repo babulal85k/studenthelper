@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$d மறைகுறியாக்கப்பட்ட ஆவணம்</item>
+        <item quantity="other">%1$d மறைகுறியாக்கப்பட்ட ஆவணங்கள்</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$d ஸ்கேன் செய்த பக்கம்</item>
+        <item quantity="other">%1$d ஸ்கேன் செய்த பக்கங்கள்</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$d படம் தேர்ந்தெடுக்கப்பட்டது</item>
+        <item quantity="other">%1$d படங்கள் தேர்ந்தெடுக்கப்பட்டன</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$d படம்</item>
+        <item quantity="other">%1$d படங்கள்</item>
+    </plurals>
+</resources>

@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +94,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.SmartCameraView
+import com.studenthelper.app.feature.tools.adjustmentControlChipRes
+import com.studenthelper.app.feature.tools.labelRes
+import com.studenthelper.app.feature.tools.labelResOrNull
 import com.studenthelper.app.feature.tools.photoeditor.domain.BrushStrokeMode
 import com.studenthelper.app.feature.tools.photoeditor.domain.CropAspectPreset
 import com.studenthelper.app.feature.tools.photoeditor.domain.DpiOperationMode
@@ -104,17 +109,32 @@ import com.studenthelper.app.feature.tools.photoeditor.domain.EditorTextFont
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorToolTab
 import com.studenthelper.app.feature.tools.photoeditor.domain.PdfImageAlignment
 import com.studenthelper.app.feature.tools.photoeditor.domain.PdfPageSizeOption
+import com.studenthelper.app.feature.tools.photoeditor.domain.PhotoAdjustments
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhysicalUnit
 import com.studenthelper.app.feature.tools.photoeditor.domain.TargetSizeUnit
+import com.studenthelper.app.feature.tools.photoeditor.domain.TextAnnotationLayer
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiDimensionCalculator
 import com.studenthelper.app.feature.tools.photoeditor.export.FileSizeOptimizer
 import com.studenthelper.app.feature.tools.photoeditor.presets.ExamDocumentPreset
 import com.studenthelper.app.feature.tools.photoeditor.presets.ExamPhotoPresetDefaults
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 private val DarkSurface = Color(0xFF111827)
 private val DarkPanel = Color(0xFF1A2234)
 private val AccentBlue = Color(0xFF38BDF8)
+
+private val ADJUSTMENT_CONTROLS = listOf(
+    "Brightness", "Contrast", "Saturation", "Exposure",
+    "Highlights", "Shadows", "Temperature", "Tint",
+    "Sharpness", "Noise"
+)
+private val BG_CUSTOM_PALETTE = listOf(
+    0xFFFFFFFFL, 0xFFD6EAF8L, 0xFFBBDEFBL, 0xFFE8F5E9L, 0xFFFFF8E1L, 0xFFF3E5F5L, 0xFFE0E0E0L
+)
+private val TEXT_COLOR_PALETTE = listOf(
+    0xFF000000L, 0xFFFFFFFFL, 0xFF1565C0L, 0xFFB91C1CL, 0xFF166534L
+)
 
 @Composable
 fun PhotoEditorRoute(
@@ -213,7 +233,7 @@ fun PhotoEditorScreen(
     if (uiState.showCameraRetake) {
         if (hasCameraPermission) {
             SmartCameraView(
-                title = "Capture Photo / Document",
+                title = stringResource(CoreUiR.string.editor_pick_camera),
                 applySystemBarsPadding = true,
                 onDismiss = viewModel::dismissCameraRetake,
                 onOpenGallery = {
@@ -278,7 +298,7 @@ fun PhotoEditorScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(CoreUiR.string.action_back),
                         tint = Color.White
                     )
                 }
@@ -301,7 +321,7 @@ fun PhotoEditorScreen(
                         text = if (uiState.hasImage) {
                             "${summary.finalWidthPx}×${summary.finalHeightPx} px • ${summary.dpi} DPI • ${"%.1f".format(summary.printWidthMm)}×${"%.1f".format(summary.printHeightMm)} mm"
                         } else {
-                            "Offline Photo & Document Editor"
+                            stringResource(CoreUiR.string.editor_subtitle_empty)
                         },
                         color = Color(0xFF94A3B8),
                         fontSize = 11.sp,
@@ -312,21 +332,21 @@ fun PhotoEditorScreen(
                 IconButton(onClick = viewModel::undo, enabled = uiState.canUndo) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Undo,
-                        contentDescription = "Undo",
+                        contentDescription = stringResource(CoreUiR.string.action_undo),
                         tint = if (uiState.canUndo) Color.White else Color(0xFF475569)
                     )
                 }
                 IconButton(onClick = viewModel::redo, enabled = uiState.canRedo) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Redo,
-                        contentDescription = "Redo",
+                        contentDescription = stringResource(CoreUiR.string.action_redo),
                         tint = if (uiState.canRedo) Color.White else Color(0xFF475569)
                     )
                 }
                 IconButton(onClick = viewModel::resetAllEdits, enabled = uiState.hasImage) {
                     Icon(
                         imageVector = Icons.Outlined.RestartAlt,
-                        contentDescription = "Reset",
+                        contentDescription = stringResource(CoreUiR.string.action_reset),
                         tint = if (uiState.hasImage) Color.White else Color(0xFF475569)
                     )
                 }
@@ -337,7 +357,7 @@ fun PhotoEditorScreen(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
-                    Text("Export", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(CoreUiR.string.action_export), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -362,7 +382,12 @@ fun PhotoEditorScreen(
                     )
                     if (isError && uiState.canRetryImport) {
                         TextButton(onClick = viewModel::retryLastImport) {
-                            Text("Retry", color = Color(0xFFFDE68A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(CoreUiR.string.action_retry),
+                                color = Color(0xFFFDE68A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                     if (isError) {
@@ -371,11 +396,16 @@ fun PhotoEditorScreen(
                                 documentImagePicker.launch(OpenImageDocumentContract.SUPPORTED_IMAGE_MIMES)
                             }
                         ) {
-                            Text("Choose Another", color = AccentBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(CoreUiR.string.action_choose_another),
+                                color = AccentBlue,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     } else {
                         TextButton(onClick = viewModel::clearStatusBanner) {
-                            Text("OK", color = Color.White, fontSize = 11.sp)
+                            Text(stringResource(CoreUiR.string.action_ok), color = Color.White, fontSize = 11.sp)
                         }
                     }
                 }
@@ -406,10 +436,16 @@ fun PhotoEditorScreen(
                 )
             } else {
                 PhotoEditorCanvas(
-                    bitmap = uiState.previewBitmap,
+                    previewFrame = uiState.previewFrame,
+                    committedAdjustments = uiState.project.adjustments,
+                    committedStraightenDegrees = uiState.project.crop.straightenDegrees,
+                    committedQuad = uiState.project.crop.quad,
+                    committedTextLayers = uiState.project.textLayers,
+                    liveQuadFlow = viewModel.liveQuad,
+                    liveStraightenFlow = viewModel.liveStraightenDegrees,
+                    liveAdjustmentsFlow = viewModel.liveAdjustments,
+                    liveTextLayersFlow = viewModel.liveTextLayers,
                     activeTool = uiState.activeTool,
-                    quad = uiState.project.crop.quad,
-                    textLayers = uiState.project.textLayers,
                     selectedTextLayerId = uiState.selectedTextLayerId,
                     isRendering = uiState.isRenderingPreview,
                     isDetectingBoundary = uiState.isDetectingBoundary,
@@ -417,7 +453,8 @@ fun PhotoEditorScreen(
                     onCornerDragged = viewModel::updateCropCornerLive,
                     onCornerDragFinished = viewModel::commitCropCornerGesture,
                     onBrushStrokeFinished = viewModel::addBrushStroke,
-                    onTextLayerMoved = viewModel::moveTextLayer,
+                    onTextLayerMovedLive = viewModel::moveTextLayerLive,
+                    onTextLayerMoveFinished = viewModel::commitTextLayerGesture,
                     onTextLayerSelected = viewModel::selectTextLayer,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -529,14 +566,14 @@ private fun EmptyEditorStarter(
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Professional Photo & Document Editor",
+            text = stringResource(CoreUiR.string.editor_empty_title),
             color = Color.White,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "4-corner perspective crop, auto boundary detection, DPI & physical print size, KB/MB optimization, background editing, and PDF export — 100% private & offline.",
+            text = stringResource(CoreUiR.string.editor_empty_desc),
             color = Color(0xFF94A3B8),
             fontSize = 13.sp
         )
@@ -562,14 +599,14 @@ private fun EmptyEditorStarter(
                                 ),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Retry", fontWeight = FontWeight.Bold)
+                                Text(stringResource(CoreUiR.string.action_retry), fontWeight = FontWeight.Bold)
                             }
                         }
                         OutlinedButton(
                             onClick = onPickDocument,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Choose Another Image", color = Color.White, fontSize = 12.sp)
+                            Text(stringResource(CoreUiR.string.action_choose_another), color = Color.White, fontSize = 12.sp)
                         }
                     }
                 }
@@ -583,7 +620,7 @@ private fun EmptyEditorStarter(
         ) {
             Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Capture with Smart Camera", fontWeight = FontWeight.Bold)
+            Text(stringResource(CoreUiR.string.editor_pick_camera), fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(
@@ -592,7 +629,7 @@ private fun EmptyEditorStarter(
         ) {
             Icon(Icons.Outlined.PhotoSizeSelectLarge, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Choose from Gallery / Photos", color = Color.White)
+            Text(stringResource(CoreUiR.string.editor_pick_gallery), color = Color.White)
         }
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(
@@ -601,7 +638,7 @@ private fun EmptyEditorStarter(
         ) {
             Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Browse Files, Downloads & Folders", color = Color.White)
+            Text(stringResource(CoreUiR.string.editor_pick_files), color = Color.White)
         }
     }
 }
@@ -623,15 +660,21 @@ private fun CropControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
             ) {
                 Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Auto-Detect", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(CoreUiR.string.editor_auto_detect), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             DarkChip(
-                label = if (uiState.project.crop.perspectiveEnabled) "Perspective: ON" else "Perspective: OFF",
+                label = stringResource(
+                    if (uiState.project.crop.perspectiveEnabled) {
+                        CoreUiR.string.editor_perspective_on
+                    } else {
+                        CoreUiR.string.editor_perspective_off
+                    }
+                ),
                 selected = uiState.project.crop.perspectiveEnabled,
                 onClick = { viewModel.setPerspectiveEnabled(!uiState.project.crop.perspectiveEnabled) }
             )
             DarkChip(
-                label = "Reset Crop",
+                label = stringResource(CoreUiR.string.editor_reset_crop),
                 selected = false,
                 onClick = viewModel::resetCrop
             )
@@ -644,22 +687,41 @@ private fun CropControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CropAspectPreset.entries.forEach { preset ->
+                val labelRes = preset.labelResOrNull()
                 DarkChip(
-                    label = preset.label,
+                    label = if (labelRes != null) stringResource(labelRes) else preset.label,
                     selected = uiState.project.crop.aspectPreset == preset,
                     onClick = { viewModel.selectAspectPreset(preset) }
                 )
             }
         }
 
-        DarkSliderRow(
-            label = "Straighten",
-            valueText = "${"%.1f".format(uiState.project.crop.straightenDegrees)}°",
-            value = uiState.project.crop.straightenDegrees,
-            valueRange = -45f..45f,
-            onValueChange = viewModel::setStraightenDegrees
+        StraightenSliderLeaf(
+            committedDegrees = uiState.project.crop.straightenDegrees,
+            liveDegreesFlow = viewModel.liveStraightenDegrees,
+            onValueChange = viewModel::updateStraightenLive,
+            onValueChangeFinished = viewModel::commitStraightenGesture
         )
     }
+}
+
+@Composable
+private fun StraightenSliderLeaf(
+    committedDegrees: Float,
+    liveDegreesFlow: StateFlow<Float?>,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit
+) {
+    val liveDegrees by liveDegreesFlow.collectAsStateWithLifecycle()
+    val displayed = liveDegrees ?: committedDegrees
+    DarkSliderRow(
+        label = stringResource(CoreUiR.string.editor_straighten),
+        valueText = "${"%.1f".format(displayed)}°",
+        value = displayed,
+        valueRange = -45f..45f,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished
+    )
 }
 
 @Composable
@@ -670,36 +732,35 @@ private fun RotateControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdi
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             DarkActionChip(
-                label = "Left 90°",
+                label = stringResource(CoreUiR.string.editor_rotate_left),
                 icon = Icons.AutoMirrored.Outlined.RotateLeft,
                 onClick = { viewModel.rotate90(clockwise = false) },
                 modifier = Modifier.weight(1f)
             )
             DarkActionChip(
-                label = "Right 90°",
+                label = stringResource(CoreUiR.string.editor_rotate_right),
                 icon = Icons.AutoMirrored.Outlined.RotateRight,
                 onClick = { viewModel.rotate90(clockwise = true) },
                 modifier = Modifier.weight(1f)
             )
             DarkActionChip(
-                label = "Flip H",
+                label = stringResource(CoreUiR.string.editor_flip_h),
                 icon = Icons.Outlined.Flip,
                 onClick = viewModel::toggleFlipHorizontal,
                 modifier = Modifier.weight(1f)
             )
             DarkActionChip(
-                label = "Flip V",
+                label = stringResource(CoreUiR.string.editor_flip_v),
                 icon = Icons.Outlined.Flip,
                 onClick = viewModel::toggleFlipVertical,
                 modifier = Modifier.weight(1f)
             )
         }
-        DarkSliderRow(
-            label = "Straighten",
-            valueText = "${"%.1f".format(uiState.project.crop.straightenDegrees)}°",
-            value = uiState.project.crop.straightenDegrees,
-            valueRange = -45f..45f,
-            onValueChange = viewModel::setStraightenDegrees
+        StraightenSliderLeaf(
+            committedDegrees = uiState.project.crop.straightenDegrees,
+            liveDegreesFlow = viewModel.liveStraightenDegrees,
+            onValueChange = viewModel::updateStraightenLive,
+            onValueChangeFinished = viewModel::commitStraightenGesture
         )
     }
 }
@@ -708,11 +769,6 @@ private fun RotateControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdi
 private fun AdjustControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEditorViewModel) {
     val adj = uiState.project.adjustments
     var selectedControl by remember { mutableStateOf("Brightness") }
-    val controls = listOf(
-        "Brightness", "Contrast", "Saturation", "Exposure",
-        "Highlights", "Shadows", "Temperature", "Tint",
-        "Sharpness", "Noise"
-    )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -721,16 +777,16 @@ private fun AdjustControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdi
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            DarkChip("Doc Enhance", adj.documentEnhancement) {
+            DarkChip(stringResource(CoreUiR.string.editor_doc_enhance), adj.documentEnhancement) {
                 viewModel.updateAdjustments { it.copy(documentEnhancement = !it.documentEnhancement) }
             }
-            DarkChip("Grayscale", adj.grayscale) {
+            DarkChip(stringResource(CoreUiR.string.editor_grayscale), adj.grayscale) {
                 viewModel.updateAdjustments { it.copy(grayscale = !it.grayscale) }
             }
-            DarkChip("B&W", adj.blackAndWhite) {
+            DarkChip(stringResource(CoreUiR.string.editor_bw), adj.blackAndWhite) {
                 viewModel.updateAdjustments { it.copy(blackAndWhite = !it.blackAndWhite) }
             }
-            DarkChip("Reset", false) { viewModel.resetAdjustments() }
+            DarkChip(stringResource(CoreUiR.string.action_reset), false) { viewModel.resetAdjustments() }
         }
 
         Row(
@@ -739,45 +795,118 @@ private fun AdjustControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdi
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            controls.forEach { name ->
-                DarkChip(label = name, selected = selectedControl == name) {
+            ADJUSTMENT_CONTROLS.forEach { name ->
+                DarkChip(
+                    label = stringResource(adjustmentControlChipRes(name)),
+                    selected = selectedControl == name
+                ) {
                     selectedControl = name
                 }
             }
         }
 
-        when (selectedControl) {
-            "Brightness" -> DarkSliderRow("Brightness", "${(adj.brightness * 100).toInt()}", adj.brightness, -1f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(brightness = v) }
-            }
-            "Contrast" -> DarkSliderRow("Contrast", "${(adj.contrast * 100).toInt()}%", adj.contrast, 0.4f..2.2f) { v ->
-                viewModel.updateAdjustments { it.copy(contrast = v) }
-            }
-            "Saturation" -> DarkSliderRow("Saturation", "${(adj.saturation * 100).toInt()}%", adj.saturation, 0f..2f) { v ->
-                viewModel.updateAdjustments { it.copy(saturation = v) }
-            }
-            "Exposure" -> DarkSliderRow("Exposure", "${"%.1f".format(adj.exposure)} EV", adj.exposure, -2f..2f) { v ->
-                viewModel.updateAdjustments { it.copy(exposure = v) }
-            }
-            "Highlights" -> DarkSliderRow("Highlights", "${(adj.highlights * 100).toInt()}", adj.highlights, -1f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(highlights = v) }
-            }
-            "Shadows" -> DarkSliderRow("Shadows", "${(adj.shadows * 100).toInt()}", adj.shadows, -1f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(shadows = v) }
-            }
-            "Temperature" -> DarkSliderRow("Temperature", "${(adj.temperature * 100).toInt()}", adj.temperature, -1f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(temperature = v) }
-            }
-            "Tint" -> DarkSliderRow("Tint", "${(adj.tint * 100).toInt()}", adj.tint, -1f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(tint = v) }
-            }
-            "Sharpness" -> DarkSliderRow("Sharpness", "${(adj.sharpness * 100).toInt()}%", adj.sharpness, 0f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(sharpness = v) }
-            }
-            "Noise" -> DarkSliderRow("Noise Reduction", "${(adj.noiseReduction * 100).toInt()}%", adj.noiseReduction, 0f..1f) { v ->
-                viewModel.updateAdjustments { it.copy(noiseReduction = v) }
-            }
-        }
+        AdjustActiveSliderLeaf(
+            selectedControl = selectedControl,
+            committedAdjustments = adj,
+            liveAdjustmentsFlow = viewModel.liveAdjustments,
+            onUpdateLive = viewModel::updateAdjustmentsLive,
+            onCommit = viewModel::commitAdjustmentGesture
+        )
+    }
+}
+
+@Composable
+private fun AdjustActiveSliderLeaf(
+    selectedControl: String,
+    committedAdjustments: PhotoAdjustments,
+    liveAdjustmentsFlow: StateFlow<PhotoAdjustments?>,
+    onUpdateLive: ((PhotoAdjustments) -> PhotoAdjustments) -> Unit,
+    onCommit: () -> Unit
+) {
+    val liveAdj by liveAdjustmentsFlow.collectAsStateWithLifecycle()
+    val adj = liveAdj ?: committedAdjustments
+
+    when (selectedControl) {
+        "Brightness" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_brightness),
+            valueText = "${(adj.brightness * 100).toInt()}",
+            value = adj.brightness,
+            valueRange = -1f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(brightness = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Contrast" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_contrast),
+            valueText = "${(adj.contrast * 100).toInt()}%",
+            value = adj.contrast,
+            valueRange = 0.4f..2.2f,
+            onValueChange = { v -> onUpdateLive { it.copy(contrast = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Saturation" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_saturation),
+            valueText = "${(adj.saturation * 100).toInt()}%",
+            value = adj.saturation,
+            valueRange = 0f..2f,
+            onValueChange = { v -> onUpdateLive { it.copy(saturation = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Exposure" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_exposure),
+            valueText = "${"%.1f".format(adj.exposure)} EV",
+            value = adj.exposure,
+            valueRange = -2f..2f,
+            onValueChange = { v -> onUpdateLive { it.copy(exposure = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Highlights" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_highlights),
+            valueText = "${(adj.highlights * 100).toInt()}",
+            value = adj.highlights,
+            valueRange = -1f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(highlights = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Shadows" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_shadows),
+            valueText = "${(adj.shadows * 100).toInt()}",
+            value = adj.shadows,
+            valueRange = -1f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(shadows = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Temperature" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_temperature),
+            valueText = "${(adj.temperature * 100).toInt()}",
+            value = adj.temperature,
+            valueRange = -1f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(temperature = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Tint" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_tint),
+            valueText = "${(adj.tint * 100).toInt()}",
+            value = adj.tint,
+            valueRange = -1f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(tint = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Sharpness" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_sharpness),
+            valueText = "${(adj.sharpness * 100).toInt()}%",
+            value = adj.sharpness,
+            valueRange = 0f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(sharpness = v) } },
+            onValueChangeFinished = onCommit
+        )
+        "Noise" -> DarkSliderRow(
+            label = stringResource(CoreUiR.string.adj_noise),
+            valueText = "${(adj.noiseReduction * 100).toInt()}%",
+            value = adj.noiseReduction,
+            valueRange = 0f..1f,
+            onValueChange = { v -> onUpdateLive { it.copy(noiseReduction = v) } },
+            onValueChangeFinished = onCommit
+        )
     }
 }
 
@@ -791,7 +920,7 @@ private fun FiltersControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEd
     ) {
         EditorFilterPreset.entries.forEach { preset ->
             DarkChip(
-                label = preset.label,
+                label = stringResource(preset.labelRes()),
                 selected = uiState.project.adjustments.filterPreset == preset,
                 onClick = { viewModel.selectFilterPreset(preset) }
             )
@@ -802,9 +931,6 @@ private fun FiltersControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEd
 @Composable
 private fun BackgroundControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEditorViewModel) {
     val bg = uiState.project.background
-    val customPalette = listOf(
-        0xFFFFFFFFL, 0xFFD6EAF8L, 0xFFBBDEFBL, 0xFFE8F5E9L, 0xFFFFF8E1L, 0xFFF3E5F5L, 0xFFE0E0E0L
-    )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -815,7 +941,7 @@ private fun BackgroundControlsPanel(uiState: PhotoEditorUiState, viewModel: Phot
         ) {
             EditorBackgroundMode.entries.forEach { mode ->
                 DarkChip(
-                    label = mode.label,
+                    label = stringResource(mode.labelRes()),
                     selected = bg.mode == mode,
                     onClick = { viewModel.updateBackground { it.copy(mode = mode) } }
                 )
@@ -824,7 +950,7 @@ private fun BackgroundControlsPanel(uiState: PhotoEditorUiState, viewModel: Phot
 
         if (bg.mode == EditorBackgroundMode.CUSTOM_SOLID) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                customPalette.forEach { argb ->
+                BG_CUSTOM_PALETTE.forEach { argb ->
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -845,14 +971,16 @@ private fun BackgroundControlsPanel(uiState: PhotoEditorUiState, viewModel: Phot
 
         if (bg.mode != EditorBackgroundMode.ORIGINAL) {
             DarkSliderRow(
-                label = "Edge Refinement",
+                label = stringResource(CoreUiR.string.editor_bg_edge),
                 valueText = "${(bg.edgeFeather * 100).toInt()}%",
                 value = bg.edgeFeather,
-                valueRange = 0f..1f
-            ) { v -> viewModel.updateBackground { it.copy(edgeFeather = v) } }
+                valueRange = 0f..1f,
+                onValueChange = { v -> viewModel.updateBackgroundLive { it.copy(edgeFeather = v) } },
+                onValueChangeFinished = viewModel::commitBackgroundGesture
+            )
 
             Text(
-                text = "On-device subject segmentation works best with clear lighting. Use the Eraser tool to manually refine hair or edges.",
+                text = stringResource(CoreUiR.string.editor_bg_hint),
                 color = Color(0xFF94A3B8),
                 fontSize = 11.sp
             )
@@ -864,7 +992,6 @@ private fun BackgroundControlsPanel(uiState: PhotoEditorUiState, viewModel: Phot
 private fun TextControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEditorViewModel) {
     var draftText by remember { mutableStateOf("") }
     val selected = uiState.project.textLayers.firstOrNull { it.id == uiState.selectedTextLayerId }
-    val colors = listOf(0xFF000000L, 0xFFFFFFFFL, 0xFF1565C0L, 0xFFB91C1CL, 0xFF166534L)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -875,7 +1002,7 @@ private fun TextControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
             OutlinedTextField(
                 value = draftText,
                 onValueChange = { draftText = it },
-                placeholder = { Text("Add Name / Date / Annotation", fontSize = 12.sp) },
+                placeholder = { Text(stringResource(CoreUiR.string.editor_text_placeholder), fontSize = 12.sp) },
                 singleLine = true,
                 colors = darkTextFieldColors(),
                 modifier = Modifier.weight(1f)
@@ -890,7 +1017,7 @@ private fun TextControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
                 colors = ButtonDefaults.buttonColors(containerColor = AccentBlue, contentColor = Color(0xFF0F172A))
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(CoreUiR.string.action_add), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -907,7 +1034,7 @@ private fun TextControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
                         viewModel.updateTextLayer(selected.id) { it.copy(font = font) }
                     }
                 }
-                colors.forEach { argb ->
+                TEXT_COLOR_PALETTE.forEach { argb ->
                     Box(
                         modifier = Modifier
                             .size(22.dp)
@@ -924,30 +1051,58 @@ private fun TextControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdito
                     )
                 }
                 IconButton(onClick = { viewModel.removeTextLayer(selected.id) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete text", tint = Color(0xFFF87171))
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = stringResource(CoreUiR.string.editor_cd_delete_text),
+                        tint = Color(0xFFF87171)
+                    )
                 }
             }
-            DarkSliderRow(
-                label = "Font Size",
-                valueText = "${selected.fontSizeSp.toInt()} sp",
-                value = selected.fontSizeSp,
-                valueRange = 10f..48f
-            ) { v -> viewModel.updateTextLayer(selected.id) { it.copy(fontSizeSp = v) } }
-
-            DarkSliderRow(
-                label = "Rotate Text",
-                valueText = "${selected.rotationDegrees.toInt()}°",
-                value = selected.rotationDegrees,
-                valueRange = -180f..180f
-            ) { v -> viewModel.updateTextLayer(selected.id) { it.copy(rotationDegrees = v) } }
+            TextActiveSlidersLeaf(
+                selectedId = selected.id,
+                committedLayers = uiState.project.textLayers,
+                liveLayersFlow = viewModel.liveTextLayers,
+                onUpdateLive = viewModel::updateTextLayerLive,
+                onCommit = viewModel::commitTextLayerGesture
+            )
         } else if (uiState.project.textLayers.isNotEmpty()) {
             Text(
-                text = "Drag any text layer on the canvas to reposition or select it.",
+                text = stringResource(CoreUiR.string.editor_text_drag_hint),
                 color = Color(0xFF94A3B8),
                 fontSize = 11.sp
             )
         }
     }
+}
+
+@Composable
+private fun TextActiveSlidersLeaf(
+    selectedId: String,
+    committedLayers: List<TextAnnotationLayer>,
+    liveLayersFlow: StateFlow<List<TextAnnotationLayer>?>,
+    onUpdateLive: (String, (TextAnnotationLayer) -> TextAnnotationLayer) -> Unit,
+    onCommit: () -> Unit
+) {
+    val liveLayers by liveLayersFlow.collectAsStateWithLifecycle()
+    val layer = (liveLayers ?: committedLayers).firstOrNull { it.id == selectedId } ?: return
+
+    DarkSliderRow(
+        label = stringResource(CoreUiR.string.editor_font_size),
+        valueText = "${layer.fontSizeSp.toInt()} sp",
+        value = layer.fontSizeSp,
+        valueRange = 10f..48f,
+        onValueChange = { v -> onUpdateLive(selectedId) { it.copy(fontSizeSp = v) } },
+        onValueChangeFinished = onCommit
+    )
+
+    DarkSliderRow(
+        label = stringResource(CoreUiR.string.editor_rotate_text),
+        valueText = "${layer.rotationDegrees.toInt()}°",
+        value = layer.rotationDegrees,
+        valueRange = -180f..180f,
+        onValueChange = { v -> onUpdateLive(selectedId) { it.copy(rotationDegrees = v) } },
+        onValueChangeFinished = onCommit
+    )
 }
 
 @Composable
@@ -959,28 +1114,28 @@ private fun EraserControlsPanel(uiState: PhotoEditorUiState, viewModel: PhotoEdi
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            DarkChip("Erase to BG", uiState.activeBrushMode == BrushStrokeMode.ERASE_TO_BACKGROUND) {
+            DarkChip(stringResource(CoreUiR.string.editor_erase_to_bg), uiState.activeBrushMode == BrushStrokeMode.ERASE_TO_BACKGROUND) {
                 viewModel.setBrushMode(BrushStrokeMode.ERASE_TO_BACKGROUND)
             }
-            DarkChip("Restore Subject", uiState.activeBrushMode == BrushStrokeMode.RESTORE_ORIGINAL) {
+            DarkChip(stringResource(CoreUiR.string.editor_restore_subject), uiState.activeBrushMode == BrushStrokeMode.RESTORE_ORIGINAL) {
                 viewModel.setBrushMode(BrushStrokeMode.RESTORE_ORIGINAL)
             }
-            DarkChip("Draw Mark", uiState.activeBrushMode == BrushStrokeMode.DRAW_ANNOTATION) {
+            DarkChip(stringResource(CoreUiR.string.editor_draw_mark), uiState.activeBrushMode == BrushStrokeMode.DRAW_ANNOTATION) {
                 viewModel.setBrushMode(BrushStrokeMode.DRAW_ANNOTATION)
             }
             if (uiState.project.brushStrokes.isNotEmpty()) {
-                DarkChip("Clear Strokes", false) { viewModel.clearBrushStrokes() }
+                DarkChip(stringResource(CoreUiR.string.editor_clear_strokes), false) { viewModel.clearBrushStrokes() }
             }
         }
         DarkSliderRow(
-            label = "Brush Size",
+            label = stringResource(CoreUiR.string.editor_brush_size),
             valueText = "${(uiState.activeBrushRadius * 1000).toInt()}",
             value = uiState.activeBrushRadius,
             valueRange = 0.01f..0.12f,
             onValueChange = viewModel::setBrushRadius
         )
         Text(
-            text = "Draw directly on the canvas to erase edges, restore subject details, or annotate.",
+            text = stringResource(CoreUiR.string.editor_brush_hint),
             color = Color(0xFF94A3B8),
             fontSize = 11.sp
         )
@@ -1016,9 +1171,14 @@ private fun DpiAndSizePanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Exam Presets (Configurable Examples)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(CoreUiR.string.editor_dpi_presets_title),
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
             TextButton(onClick = onCreateCustomPreset) {
-                Text("+ Custom Preset", color = AccentBlue, fontSize = 11.sp)
+                Text(stringResource(CoreUiR.string.editor_custom_preset), color = AccentBlue, fontSize = 11.sp)
             }
         }
         Row(
@@ -1036,7 +1196,7 @@ private fun DpiAndSizePanel(
             }
         }
         Text(
-            text = ExamPhotoPresetDefaults.OFFICIAL_NOTICE_DISCLAIMER,
+            text = stringResource(CoreUiR.string.editor_preset_disclaimer),
             color = Color(0xFFFBBF24),
             fontSize = 10.sp
         )
@@ -1044,12 +1204,12 @@ private fun DpiAndSizePanel(
         // Operation A vs Operation B selector
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DarkChip(
-                label = "A. Metadata DPI Only",
+                label = stringResource(CoreUiR.string.editor_dpi_metadata_only),
                 selected = dpi.operationMode == DpiOperationMode.METADATA_ONLY,
                 onClick = { viewModel.setDpiOperationMode(DpiOperationMode.METADATA_ONLY) }
             )
             DarkChip(
-                label = "B. Resample Pixels",
+                label = stringResource(CoreUiR.string.editor_dpi_resample),
                 selected = dpi.operationMode == DpiOperationMode.RESAMPLE_PIXELS,
                 onClick = { viewModel.setDpiOperationMode(DpiOperationMode.RESAMPLE_PIXELS) }
             )
@@ -1065,7 +1225,7 @@ private fun DpiAndSizePanel(
         ) {
             DpiDimensionCalculator.DPI_PRESETS.forEach { presetDpi ->
                 DarkChip(
-                    label = "$presetDpi DPI",
+                    label = stringResource(CoreUiR.string.editor_dpi_badge, presetDpi.toString()),
                     selected = dpi.dpi == presetDpi,
                     onClick = { viewModel.setDpiValue(presetDpi) }
                 )
@@ -1076,7 +1236,7 @@ private fun DpiAndSizePanel(
                     customDpiInput = raw.filter(Char::isDigit).take(4)
                     customDpiInput.toIntOrNull()?.let { if (it >= 36) viewModel.setDpiValue(it) }
                 },
-                label = { Text("Custom DPI", fontSize = 10.sp) },
+                label = { Text(stringResource(CoreUiR.string.editor_custom_dpi), fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = darkTextFieldColors(),
@@ -1095,10 +1255,10 @@ private fun DpiAndSizePanel(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            IconButton(onClick = viewModel::toggleAspectRatioLock) {
+            IconButton(onClick = viewModel::toggleAspectLock) {
                 Icon(
                     imageVector = if (dpi.lockAspectRatio) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                    contentDescription = "Lock aspect ratio",
+                    contentDescription = stringResource(CoreUiR.string.editor_cd_lock_aspect),
                     tint = if (dpi.lockAspectRatio) AccentBlue else Color(0xFF94A3B8)
                 )
             }
@@ -1112,7 +1272,7 @@ private fun DpiAndSizePanel(
                     physWInput = raw
                     raw.toDoubleOrNull()?.let { if (it > 0) viewModel.setPhysicalWidth(it) }
                 },
-                label = { Text("Width (${dpi.unit.symbol})", fontSize = 10.sp) },
+                label = { Text(stringResource(CoreUiR.string.editor_width_unit, dpi.unit.symbol), fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = darkTextFieldColors(),
@@ -1124,7 +1284,7 @@ private fun DpiAndSizePanel(
                     physHInput = raw
                     raw.toDoubleOrNull()?.let { if (it > 0) viewModel.setPhysicalHeight(it) }
                 },
-                label = { Text("Height (${dpi.unit.symbol})", fontSize = 10.sp) },
+                label = { Text(stringResource(CoreUiR.string.editor_height_unit, dpi.unit.symbol), fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = darkTextFieldColors(),
@@ -1140,7 +1300,7 @@ private fun DpiAndSizePanel(
                     pxWInput = raw.filter(Char::isDigit).take(4)
                     pxWInput.toIntOrNull()?.let { if (it >= 16) viewModel.setOutputPixels(it, null) }
                 },
-                label = { Text("Output W (px)", fontSize = 10.sp) },
+                label = { Text(stringResource(CoreUiR.string.editor_output_w_px), fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = darkTextFieldColors(),
@@ -1152,7 +1312,7 @@ private fun DpiAndSizePanel(
                     pxHInput = raw.filter(Char::isDigit).take(4)
                     pxHInput.toIntOrNull()?.let { if (it >= 16) viewModel.setOutputPixels(null, it) }
                 },
-                label = { Text("Output H (px)", fontSize = 10.sp) },
+                label = { Text(stringResource(CoreUiR.string.editor_output_h_px), fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = darkTextFieldColors(),
@@ -1164,7 +1324,7 @@ private fun DpiAndSizePanel(
         Surface(color = Color(0xFF0F172A), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Output: ${summary.finalWidthPx}×${summary.finalHeightPx} px @ ${summary.dpi} DPI  |  Print: ${"%.1f".format(summary.printWidthMm)}×${"%.1f".format(summary.printHeightMm)} mm (${"%.2f".format(summary.printWidthInches)}×${"%.2f".format(summary.printHeightInches)} in)",
+                    text = "${summary.finalWidthPx}×${summary.finalHeightPx} px @ ${summary.dpi} DPI  |  ${"%.1f".format(summary.printWidthMm)}×${"%.1f".format(summary.printHeightMm)} mm (${"%.2f".format(summary.printWidthInches)}×${"%.2f".format(summary.printHeightInches)} in)",
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -1173,7 +1333,7 @@ private fun DpiAndSizePanel(
                     Text(text = it, color = AccentBlue, fontSize = 11.sp)
                 }
                 summary.upscaleWarning?.let {
-                    Text(text = "Warning: $it", color = Color(0xFFFBBF24), fontSize = 11.sp)
+                    Text(text = it, color = Color(0xFFFBBF24), fontSize = 11.sp)
                 }
             }
         }
@@ -1185,7 +1345,7 @@ private fun DpiAndSizePanel(
         ) {
             Icon(Icons.Outlined.Print, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Arrange Multiple Copies in Print Studio", color = Color.White, fontSize = 12.sp)
+            Text(stringResource(CoreUiR.string.editor_arrange_print), color = Color.White, fontSize = 12.sp)
         }
     }
 }
@@ -1221,14 +1381,18 @@ private fun ExportControlsPanel(
             }
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onShowHistory) {
-                Text("History (${uiState.exportHistory.size})", color = AccentBlue, fontSize = 11.sp)
+                Text(
+                    stringResource(CoreUiR.string.editor_history_btn, uiState.exportHistory.size.toString()),
+                    color = AccentBlue,
+                    fontSize = 11.sp
+                )
             }
         }
 
         // Quality slider for JPEG / WebP / PDF
         if (exp.format != EditorExportFormat.PNG) {
             DarkSliderRow(
-                label = "Compression Quality",
+                label = stringResource(CoreUiR.string.editor_export_quality),
                 valueText = "${exp.jpegQuality}%",
                 value = exp.jpegQuality.toFloat(),
                 valueRange = 20f..100f
@@ -1240,7 +1404,7 @@ private fun ExportControlsPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Target Max Size", color = Color.White, fontSize = 12.sp)
+            Text(stringResource(CoreUiR.string.editor_target_max_size), color = Color.White, fontSize = 12.sp)
             Switch(
                 checked = exp.targetFileSizeEnabled,
                 onCheckedChange = { enabled ->
@@ -1295,12 +1459,12 @@ private fun ExportControlsPanel(
                         viewModel.updateExportSettings { it.copy(pdfAlignment = align) }
                     }
                 }
-                DarkChip("+ Page (${exp.additionalPdfImageUris.size + 1})", false) {
+                DarkChip("+ ${exp.additionalPdfImageUris.size + 1}", false) {
                     onAddPdfImage()
                 }
             }
             DarkSliderRow(
-                label = "PDF Margins",
+                label = stringResource(CoreUiR.string.editor_pdf_margins),
                 valueText = "${exp.pdfMarginMm.toInt()} mm",
                 value = exp.pdfMarginMm,
                 valueRange = 0f..30f
@@ -1322,7 +1486,7 @@ private fun ExportControlsPanel(
                 ) {
                     Text(uiState.exportStatusText, color = Color.White, fontSize = 11.sp)
                     TextButton(onClick = viewModel::cancelExport) {
-                        Text("Cancel", color = Color(0xFFF87171), fontSize = 12.sp)
+                        Text(stringResource(CoreUiR.string.action_cancel), color = Color(0xFFF87171), fontSize = 12.sp)
                     }
                 }
             }
@@ -1334,7 +1498,10 @@ private fun ExportControlsPanel(
             ) {
                 Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Generate ${exp.format.label} Export", fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(CoreUiR.string.editor_generate_export, exp.format.label),
+                    fontWeight = FontWeight.Bold
+                )
             }
             OutlinedButton(
                 onClick = onOpenInPrintStudio,
@@ -1342,7 +1509,7 @@ private fun ExportControlsPanel(
             ) {
                 Icon(Icons.Outlined.Print, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(17.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Open Edited Photo in Print Studio", color = Color.White, fontSize = 12.sp)
+                Text(stringResource(CoreUiR.string.editor_open_print_full), color = Color.White, fontSize = 12.sp)
             }
         }
 
@@ -1364,17 +1531,17 @@ private fun ExportControlsPanel(
                         OutlinedButton(onClick = viewModel::saveLastExportToDevice, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save", color = Color.White, fontSize = 11.sp)
+                            Text(stringResource(CoreUiR.string.action_save), color = Color.White, fontSize = 11.sp)
                         }
                         OutlinedButton(onClick = onSaveViaSaf, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save As", color = Color.White, fontSize = 11.sp)
+                            Text(stringResource(CoreUiR.string.action_save_as), color = Color.White, fontSize = 11.sp)
                         }
                         OutlinedButton(onClick = onShareExport, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Share", color = Color.White, fontSize = 11.sp)
+                            Text(stringResource(CoreUiR.string.action_share), color = Color.White, fontSize = 11.sp)
                         }
                     }
                 }
@@ -1401,6 +1568,7 @@ private fun BottomToolItem(
         EditorToolTab.DPI_AND_SIZE -> Icons.Outlined.PhotoSizeSelectLarge
         EditorToolTab.EXPORT -> Icons.Outlined.Download
     }
+    val tabLabel = stringResource(tab.labelRes())
 
     Column(
         modifier = Modifier
@@ -1412,13 +1580,13 @@ private fun BottomToolItem(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = tab.label,
+            contentDescription = tabLabel,
             tint = if (selected) AccentBlue else Color(0xFFCBD5E1),
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = tab.label,
+            text = tabLabel,
             color = if (selected) AccentBlue else Color(0xFFCBD5E1),
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -1472,6 +1640,7 @@ private fun DarkSliderRow(
     valueText: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: () -> Unit = {},
     onValueChange: (Float) -> Unit
 ) {
     Row(
@@ -1489,6 +1658,7 @@ private fun DarkSliderRow(
         Slider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             valueRange = valueRange,
             colors = SliderDefaults.colors(
                 thumbColor = AccentBlue,
@@ -1532,26 +1702,31 @@ private fun CreateCustomPresetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Custom Exam Preset") },
+        title = { Text(stringResource(CoreUiR.string.editor_custom_preset_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Enter exact dimensions & KB limits from your official notification.",
+                    text = stringResource(CoreUiR.string.editor_custom_preset_dialog_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Preset Name") }, singleLine = true)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(CoreUiR.string.editor_preset_name)) },
+                    singleLine = true
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = widthMm,
                         onValueChange = { widthMm = it },
-                        label = { Text("Width (mm)") },
+                        label = { Text(stringResource(CoreUiR.string.editor_width_mm)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = heightMm,
                         onValueChange = { heightMm = it },
-                        label = { Text("Height (mm)") },
+                        label = { Text(stringResource(CoreUiR.string.editor_height_mm)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
                     )
@@ -1560,14 +1735,14 @@ private fun CreateCustomPresetDialog(
                     OutlinedTextField(
                         value = dpi,
                         onValueChange = { dpi = it.filter(Char::isDigit) },
-                        label = { Text("DPI") },
+                        label = { Text(stringResource(CoreUiR.string.editor_dpi_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = maxKb,
                         onValueChange = { maxKb = it.filter(Char::isDigit) },
-                        label = { Text("Max KB") },
+                        label = { Text(stringResource(CoreUiR.string.editor_max_kb)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
@@ -1598,10 +1773,10 @@ private fun CreateCustomPresetDialog(
                         )
                     )
                 }
-            ) { Text("Save Preset") }
+            ) { Text(stringResource(CoreUiR.string.editor_save_preset)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(CoreUiR.string.action_cancel)) }
         }
     )
 }
@@ -1615,20 +1790,22 @@ private fun RenameImageDialog(
     var value by remember(currentName) { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename Document") },
+        title = { Text(stringResource(CoreUiR.string.editor_rename_doc)) },
         text = {
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it.take(48) },
                 singleLine = true,
-                label = { Text("File Name Prefix") }
+                label = { Text(stringResource(CoreUiR.string.editor_file_prefix)) }
             )
         },
         confirmButton = {
-            Button(onClick = { onConfirm(value.trim().ifBlank { currentName }) }) { Text("Save") }
+            Button(onClick = { onConfirm(value.trim().ifBlank { currentName }) }) {
+                Text(stringResource(CoreUiR.string.action_save))
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(CoreUiR.string.action_cancel)) }
         }
     )
 }
@@ -1641,10 +1818,10 @@ private fun ExportHistoryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Recent Exports (${records.size})") },
+        title = { Text(stringResource(CoreUiR.string.editor_recent_exports, records.size.toString())) },
         text = {
             if (records.isEmpty()) {
-                Text("No exports saved yet.")
+                Text(stringResource(CoreUiR.string.editor_no_exports))
             } else {
                 Column(
                     modifier = Modifier
@@ -1671,7 +1848,7 @@ private fun ExportHistoryDialog(
                                     )
                                 }
                                 IconButton(onClick = { onShare(rec) }) {
-                                    Icon(Icons.Outlined.Share, contentDescription = "Share")
+                                    Icon(Icons.Outlined.Share, contentDescription = stringResource(CoreUiR.string.action_share))
                                 }
                             }
                         }
@@ -1680,7 +1857,7 @@ private fun ExportHistoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(CoreUiR.string.action_close)) }
         }
     )
 }

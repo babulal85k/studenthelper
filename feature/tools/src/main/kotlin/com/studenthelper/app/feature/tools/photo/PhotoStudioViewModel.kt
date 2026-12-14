@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.PhotoEnhancePreset
+import com.studenthelper.app.feature.tools.ToolsStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,8 +103,15 @@ data class PhotoStudioUiState(
 class PhotoStudioViewModel @Inject constructor(
     private val imageEngine: ImageProcessingEngine,
     private val batchProcessor: BatchImageProcessor,
-    private val fileExporter: StudioFileExporter
+    private val fileExporter: StudioFileExporter,
+    private val strings: ToolsStrings? = null
 ) : ViewModel() {
+
+    constructor(
+        imageEngine: ImageProcessingEngine,
+        batchProcessor: BatchImageProcessor,
+        fileExporter: StudioFileExporter
+    ) : this(imageEngine, batchProcessor, fileExporter, null)
 
     private val localState = MutableStateFlow(PhotoStudioUiState(spec = ImageEditSpec(maxSizeKb = 50)))
     val uiState: StateFlow<PhotoStudioUiState> = localState.asStateFlow()
@@ -407,7 +416,9 @@ class PhotoStudioViewModel @Inject constructor(
                     localState.update {
                         it.copy(
                             isProcessing = false,
-                            processingError = t.localizedMessage ?: "Failed to process image"
+                            processingError = t.localizedMessage
+                                ?: strings?.get(CoreUiR.string.error_cannot_access_image)
+                                ?: "Failed to process image"
                         )
                     }
                 }
@@ -434,11 +445,20 @@ class PhotoStudioViewModel @Inject constructor(
             try {
                 fileExporter.saveToGallery(output)
                 localState.update {
-                    it.copy(exportMessage = "Saved ${output.outputFile.name} to Pictures/ExamSaathi")
+                    it.copy(
+                        exportMessage = strings?.get(
+                            CoreUiR.string.editor_status_saved_device,
+                            output.outputFile.name
+                        ) ?: "Saved ${output.outputFile.name} to device storage."
+                    )
                 }
             } catch (t: Throwable) {
                 localState.update {
-                    it.copy(processingError = t.localizedMessage ?: "Failed to save to gallery")
+                    it.copy(
+                        processingError = t.localizedMessage
+                            ?: strings?.get(CoreUiR.string.msg_cannot_access_file)
+                            ?: "Failed to save to gallery"
+                    )
                 }
             }
         }

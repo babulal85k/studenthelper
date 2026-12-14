@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import com.studenthelper.app.core.ui.R as CoreUiR
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -648,25 +650,45 @@ fun PrintStudioCanvas(
                     onClick = { zoom = (zoom / 1.25f).coerceIn(0.6f, 5.0f) },
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Outlined.ZoomOut,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_zoom_out),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 IconButton(
                     onClick = { zoomToPage() },
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Outlined.FitScreen, contentDescription = "Zoom to page", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Outlined.FitScreen,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_zoom_page),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 IconButton(
                     onClick = { zoomToSelectedObject() },
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Outlined.CenterFocusStrong, contentDescription = "Zoom to object", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Outlined.CenterFocusStrong,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_zoom_object),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 IconButton(
                     onClick = { zoom = (zoom * 1.25f).coerceIn(0.6f, 5.0f) },
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Outlined.ZoomIn,
+                        contentDescription = stringResource(CoreUiR.string.print_cd_zoom_in),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

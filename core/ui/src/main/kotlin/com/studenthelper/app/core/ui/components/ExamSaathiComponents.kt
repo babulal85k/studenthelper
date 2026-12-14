@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.studenthelper.app.core.ui.R
 
 @Composable
 fun EmptyStateCard(
@@ -73,10 +75,11 @@ fun EmptyStateCard(
 fun ErrorStateCard(
     title: String,
     message: String,
-    retryLabel: String = "Retry",
+    retryLabel: String? = null,
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val resolvedRetry = retryLabel ?: stringResource(R.string.action_retry)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -110,7 +113,7 @@ fun ErrorStateCard(
             if (onRetry != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = onRetry) {
-                    Text(text = retryLabel)
+                    Text(text = resolvedRetry)
                 }
             }
         }

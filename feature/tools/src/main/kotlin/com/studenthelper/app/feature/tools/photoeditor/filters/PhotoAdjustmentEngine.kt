@@ -28,6 +28,57 @@ object PhotoAdjustmentEngine {
         val effective = resolveEffectiveAdjustments(adjustments)
 
         var working = applyColorMatrixPass(source, effective)
+        val afterCpu = applyCpuOnlyPassesInternal(working, effective, recycleIntermediateSource = working !== source)
+        working = afterCpu
+        return working
+    }
+
+    /**
+     * Returns true when [adjustments] requires CPU pixel loops (Highlights, Shadows, B&W threshold,
+     * Document Enhancement, Noise Reduction, or Sharpness). When false, the entire adjustment set
+     * runs 100% on the GPU via [buildGpuColorMatrixArray] with zero bitmap allocations.
+     */
+    fun requiresCpuPixelPass(adjustments: PhotoAdjustments): Boolean {
+        if (adjustments.isIdentity) return false
+        val eff = resolveEffectiveAdjustments(adjustments)
+        return abs(eff.highlights) > 0.01f ||
+            abs(eff.shadows) > 0.01f ||
+            eff.blackAndWhite ||
+            eff.documentEnhancement ||
+            eff.noiseReduction > 0.02f ||
+            eff.sharpness > 0.02f
+    }
+
+    /**
+     * Applies ONLY the CPU-only tonal/document/noise/sharpness passes onto a preview bitmap.
+     * ColorMatrix adjustments (Brightness, Contrast, Saturation, Exposure, Temperature, Tint, Grayscale)
+     * are intentionally left to the GPU [androidx.compose.ui.graphics.ColorFilter.colorMatrix] pass
+     * for 60/120 FPS zero-allocation slider feedback.
+     */
+    fun applyCpuOnlyPasses(source: Bitmap, adjustments: PhotoAdjustments): Bitmap {
+        if (!requiresCpuPixelPass(adjustments)) return source
+        val effective = resolveEffectiveAdjustments(adjustments)
+        return applyCpuOnlyPassesInternal(source, effective, recycleIntermediateSource = false)
+    }
+
+    /**
+     * Builds the 20-element 4x5 RGBA ColorMatrix array for GPU-accelerated Compose preview rendering.
+     * Returns null when the color matrix is identity (no GPU color filter needed).
+     */
+    fun buildGpuColorMatrixArray(adjustments: PhotoAdjustments): FloatArray? {
+        if (adjustments.isIdentity) return null
+        val eff = resolveEffectiveAdjustments(adjustments)
+        val matrix = buildAndroidColorMatrix(eff) ?: return null
+        return matrix.array.copyOf()
+    }
+
+    private fun applyCpuOnlyPassesInternal(
+        source: Bitmap,
+        effective: PhotoAdjustments,
+        recycleIntermediateSource: Boolean
+    ): Bitmap {
+        var working = source
+        var ownsWorking = recycleIntermediateSource
 
         if (abs(effective.highlights) > 0.01f ||
             abs(effective.shadows) > 0.01f ||
@@ -35,19 +86,21 @@ object PhotoAdjustmentEngine {
             effective.documentEnhancement
         ) {
             val next = applyTonalAndDocumentPass(working, effective)
-            if (next !== working && working !== source && !working.isRecycled) working.recycle()
+            if (next !== working && ownsWorking && !working.isRecycled) working.recycle()
             working = next
+            ownsWorking = true
         }
 
         if (effective.noiseReduction > 0.02f) {
             val next = applyNoiseReduction(working, effective.noiseReduction)
-            if (next !== working && working !== source && !working.isRecycled) working.recycle()
+            if (next !== working && ownsWorking && !working.isRecycled) working.recycle()
             working = next
+            ownsWorking = true
         }
 
         if (effective.sharpness > 0.02f) {
             val next = applyUnsharpMask(working, effective.sharpness)
-            if (next !== working && working !== source && !working.isRecycled) working.recycle()
+            if (next !== working && ownsWorking && !working.isRecycled) working.recycle()
             working = next
         }
 
@@ -92,21 +145,24 @@ object PhotoAdjustmentEngine {
         }
     }
 
-    private fun applyColorMatrixPass(source: Bitmap, adj: PhotoAdjustments): Bitmap {
+    private fun buildAndroidColorMatrix(adj: PhotoAdjustments): ColorMatrix? {
         val combined = ColorMatrix()
+        var modified = false
 
         // Exposure multiplier (EV stops: 2^(ev * 0.5))
         if (abs(adj.exposure) > 0.01f) {
             val expGain = 2.0.pow((adj.exposure * 0.5).toDouble()).toFloat()
-            val expMatrix = ColorMatrix(
-                floatArrayOf(
-                    expGain, 0f, 0f, 0f, 0f,
-                    0f, expGain, 0f, 0f, 0f,
-                    0f, 0f, expGain, 0f, 0f,
-                    0f, 0f, 0f, 1f, 0f
+            combined.postConcat(
+                ColorMatrix(
+                    floatArrayOf(
+                        expGain, 0f, 0f, 0f, 0f,
+                        0f, expGain, 0f, 0f, 0f,
+                        0f, 0f, expGain, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
                 )
             )
-            combined.postConcat(expMatrix)
+            modified = true
         }
 
         // Temperature & Tint white-balance shifts
@@ -124,15 +180,16 @@ object PhotoAdjustmentEngine {
                     )
                 )
             )
+            modified = true
         }
 
         // Saturation or Grayscale
         if (adj.grayscale || adj.blackAndWhite) {
-            val gray = ColorMatrix().apply { setSaturation(0f) }
-            combined.postConcat(gray)
+            combined.postConcat(ColorMatrix().apply { setSaturation(0f) })
+            modified = true
         } else if (abs(adj.saturation - 1f) > 0.01f) {
-            val sat = ColorMatrix().apply { setSaturation(adj.saturation.coerceIn(0f, 2f)) }
-            combined.postConcat(sat)
+            combined.postConcat(ColorMatrix().apply { setSaturation(adj.saturation.coerceIn(0f, 2f)) })
+            modified = true
         }
 
         // Contrast & Brightness
@@ -150,8 +207,14 @@ object PhotoAdjustmentEngine {
                     )
                 )
             )
+            modified = true
         }
 
+        return if (modified) combined else null
+    }
+
+    private fun applyColorMatrixPass(source: Bitmap, adj: PhotoAdjustments): Bitmap {
+        val combined = buildAndroidColorMatrix(adj) ?: return source
         val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {

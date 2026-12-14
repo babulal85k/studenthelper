@@ -14,6 +14,8 @@ import com.studenthelper.app.core.datastore.UserPreferencesDataSource
 import com.studenthelper.app.core.model.DocumentCategory
 import com.studenthelper.app.core.model.DocumentVaultItem
 import com.studenthelper.app.core.model.SupportedLanguage
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.core.ui.i18n.localizedFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,7 +34,7 @@ import javax.inject.Inject
 
 data class LocalExportFileItem(
     val file: File,
-    val sourceLabel: String,
+    val sourceLabelRes: Int,
     val sizeBytes: Long,
     val lastModifiedEpochMs: Long,
     val mimeType: String
@@ -82,6 +85,11 @@ class ProfileViewModel @Inject constructor(
         refreshPrintHistory()
     }
 
+    private suspend fun localizedContext(): Context {
+        val lang = preferencesDataSource.userPreferences.first().selectedLanguage
+        return context.localizedFor(lang)
+    }
+
     fun selectVaultCategory(category: DocumentCategory?) {
         localState.update { it.copy(selectedCategory = category) }
     }
@@ -90,12 +98,12 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             val files = withContext(ioDispatcher) {
                 val roots = listOf(
-                    File(context.filesDir, "print_studio_exports") to "Print Studio",
-                    File(context.filesDir, "photo_editor_exports") to "Photo Editor",
-                    File(context.filesDir, "pdf_exports") to "PDF Tools",
-                    File(context.filesDir, "studio_exports") to "Photo Compressor"
+                    File(context.filesDir, "print_studio_exports") to CoreUiR.string.source_print_studio,
+                    File(context.filesDir, "photo_editor_exports") to CoreUiR.string.source_photo_editor,
+                    File(context.filesDir, "pdf_exports") to CoreUiR.string.source_pdf_tools,
+                    File(context.filesDir, "studio_exports") to CoreUiR.string.source_photo_compressor
                 )
-                roots.flatMap { (dir, label) ->
+                roots.flatMap { (dir, labelRes) ->
                     dir.listFiles()?.filter { it.isFile && it.length() > 0 }?.map { f ->
                         val mime = when (f.extension.lowercase()) {
                             "pdf" -> "application/pdf"
@@ -105,7 +113,7 @@ class ProfileViewModel @Inject constructor(
                         }
                         LocalExportFileItem(
                             file = f,
-                            sourceLabel = label,
+                            sourceLabelRes = labelRes,
                             sizeBytes = f.length(),
                             lastModifiedEpochMs = f.lastModified(),
                             mimeType = mime
@@ -119,35 +127,42 @@ class ProfileViewModel @Inject constructor(
 
     fun deleteExportHistoryFile(file: File) {
         viewModelScope.launch {
+            val resCtx = localizedContext()
             withContext(ioDispatcher) {
                 if (file.exists()) file.delete()
             }
             refreshPrintHistory()
-            localState.update { it.copy(statusMessage = "Deleted ${file.name}.") }
+            localState.update {
+                it.copy(statusMessage = resCtx.getString(CoreUiR.string.msg_deleted_file, file.name))
+            }
         }
     }
 
     fun importVaultDocumentFromUri(uri: Uri, category: DocumentCategory) {
         viewModelScope.launch {
+            val resCtx = localizedContext()
             val loaded = withContext(ioDispatcher) {
                 runCatching {
                     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
                     val name = resolveDisplayName(uri)
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("Cannot access selected file.")
+                        ?: error(resCtx.getString(CoreUiR.string.msg_cannot_access_file))
                     Triple(name, mime, bytes)
                 }
             }
             loaded.onFailure { err ->
                 localState.update {
-                    it.copy(errorMessage = err.localizedMessage ?: "Failed to read selected file.")
+                    it.copy(errorMessage = err.localizedMessage ?: resCtx.getString(CoreUiR.string.msg_cannot_access_file))
                 }
                 return@launch
             }
             val (name, mime, bytes) = loaded.getOrThrow()
             when (val res = vaultRepository.importDocument(name, category, mime, bytes)) {
                 is AppResult.Success -> localState.update {
-                    it.copy(statusMessage = "Encrypted & saved '${res.data.title}' in local vault.", errorMessage = null)
+                    it.copy(
+                        statusMessage = resCtx.getString(CoreUiR.string.msg_vault_saved, res.data.title),
+                        errorMessage = null
+                    )
                 }
                 is AppResult.Error -> localState.update {
                     it.copy(errorMessage = res.message)
@@ -186,8 +201,11 @@ class ProfileViewModel @Inject constructor(
 
     fun renameVaultDocument(id: String, newTitle: String) {
         viewModelScope.launch {
+            val resCtx = localizedContext()
             when (val res = vaultRepository.renameDocument(id, newTitle)) {
-                is AppResult.Success -> localState.update { it.copy(statusMessage = "Renamed document.") }
+                is AppResult.Success -> localState.update {
+                    it.copy(statusMessage = resCtx.getString(CoreUiR.string.msg_vault_renamed))
+                }
                 is AppResult.Error -> localState.update { it.copy(errorMessage = res.message) }
                 AppResult.Loading -> Unit
             }
@@ -196,8 +214,11 @@ class ProfileViewModel @Inject constructor(
 
     fun deleteVaultDocument(id: String) {
         viewModelScope.launch {
+            val resCtx = localizedContext()
             when (val res = vaultRepository.deleteDocument(id)) {
-                is AppResult.Success -> localState.update { it.copy(statusMessage = "Removed from local vault.") }
+                is AppResult.Success -> localState.update {
+                    it.copy(statusMessage = resCtx.getString(CoreUiR.string.msg_vault_removed))
+                }
                 is AppResult.Error -> localState.update { it.copy(errorMessage = res.message) }
                 AppResult.Loading -> Unit
             }

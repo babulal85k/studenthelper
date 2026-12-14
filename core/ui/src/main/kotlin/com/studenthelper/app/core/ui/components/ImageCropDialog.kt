@@ -53,6 +53,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.studenthelper.app.core.ui.R
+import com.studenthelper.app.core.ui.i18n.labelRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -783,7 +786,7 @@ fun ImageCropDialog(
     initialRotationDegrees: Int = 0,
     initialAspectOption: CropAspectOption = CropAspectOption.FREE,
     autoDetectOnOpen: Boolean = true,
-    title: String = "Crop Image",
+    title: String? = null,
     onApplyCrop: (ImageCropResult) -> Unit,
     onUseOriginal: (Uri) -> Unit,
     onDismiss: () -> Unit
@@ -903,12 +906,12 @@ fun ImageCropDialog(
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Cancel crop",
+                                contentDescription = stringResource(R.string.crop_cd_cancel),
                                 tint = Color.White
                             )
                         }
                         Text(
-                            text = title,
+                            text = title ?: stringResource(R.string.crop_default_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -923,7 +926,7 @@ fun ImageCropDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AutoFixHigh,
-                                contentDescription = "Re-run auto detect",
+                                contentDescription = stringResource(R.string.crop_cd_auto_detect),
                                 tint = Color(0xFF38BDF8)
                             )
                         }
@@ -934,7 +937,7 @@ fun ImageCropDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                                contentDescription = "Rotate 90 degrees",
+                                contentDescription = stringResource(R.string.crop_cd_rotate_90),
                                 tint = Color.White
                             )
                         }
@@ -950,7 +953,7 @@ fun ImageCropDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Reset to full image",
+                                contentDescription = stringResource(R.string.crop_cd_reset),
                                 tint = Color.White
                             )
                         }
@@ -985,7 +988,7 @@ fun ImageCropDialog(
                                     color = Color(0xFF38BDF8)
                                 )
                                 Text(
-                                    text = "Auto-detecting Document or Person Photo…",
+                                    text = stringResource(R.string.crop_auto_detecting),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color(0xFFCBD5E1)
                                 )
@@ -1010,7 +1013,10 @@ fun ImageCropDialog(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Auto-detected: ${info.detectedType.label}",
+                                        text = stringResource(
+                                            R.string.crop_auto_detected,
+                                            stringResource(info.detectedType.labelRes())
+                                        ),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = badgeColor
@@ -1064,11 +1070,13 @@ fun ImageCropDialog(
                             },
                             label = {
                                 Text(
-                                    when (mode) {
-                                        CropSelectionMode.DOCUMENT_QUAD -> "Document (4-Corner)"
-                                        CropSelectionMode.PERSON_PORTRAIT -> "Person Photo"
-                                        CropSelectionMode.FREE_RECT -> "Free Select"
-                                    }
+                                    stringResource(
+                                        when (mode) {
+                                            CropSelectionMode.DOCUMENT_QUAD -> R.string.crop_mode_document_quad
+                                            CropSelectionMode.PERSON_PORTRAIT -> R.string.crop_mode_person
+                                            CropSelectionMode.FREE_RECT -> R.string.crop_mode_free
+                                        }
+                                    )
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -1098,9 +1106,9 @@ fun ImageCropDialog(
                     ) {
                         Text(
                             text = if (selectionMode == CropSelectionMode.DOCUMENT_QUAD) {
-                                "$estW × $estH px  •  Drag any of the 4 corners freely"
+                                stringResource(R.string.crop_hint_quad, estW.toString(), estH.toString())
                             } else {
-                                "$estW × $estH px  •  Drag corners, edges, or box to adjust"
+                                stringResource(R.string.crop_hint_rect, estW.toString(), estH.toString())
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFF94A3B8)
@@ -1124,7 +1132,7 @@ fun ImageCropDialog(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             CircularProgressIndicator(color = Color.White)
-                            Text("Loading image…", color = Color(0xFFCBD5E1))
+                            Text(stringResource(R.string.crop_loading), color = Color(0xFFCBD5E1))
                         }
                     } else {
                         val imageBitmap = remember(preview.bitmap) { preview.bitmap.asImageBitmap() }
@@ -1139,7 +1147,7 @@ fun ImageCropDialog(
 
                         Image(
                             bitmap = imageBitmap,
-                            contentDescription = "Image to crop",
+                            contentDescription = stringResource(R.string.crop_cd_preview),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit
                         )
@@ -1338,7 +1346,15 @@ fun ImageCropDialog(
                                         cropQuad = CropQuad.fromBounds(cropBounds)
                                     }
                                 },
-                                label = { Text(option.label) },
+                                label = {
+                                    Text(
+                                        if (option == CropAspectOption.FREE) {
+                                            stringResource(R.string.editor_aspect_free)
+                                        } else {
+                                            option.label
+                                        }
+                                    )
+                                },
                                 colors = FilterChipDefaults.filterChipColors(
                                     labelColor = Color(0xFFE2E8F0),
                                     selectedContainerColor = Color(0xFF155EEF),
@@ -1361,7 +1377,7 @@ fun ImageCropDialog(
                         onClick = { onUseOriginal(imageUri) },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Use Original", color = Color.White)
+                        Text(stringResource(R.string.crop_use_original), color = Color.White)
                     }
                     Button(
                         onClick = {
@@ -1396,7 +1412,7 @@ fun ImageCropDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Apply Crop")
+                        Text(stringResource(R.string.crop_apply))
                     }
                 }
             }

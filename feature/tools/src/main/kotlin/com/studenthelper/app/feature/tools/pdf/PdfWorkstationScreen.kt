@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -76,6 +77,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.CropAspectOption
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
 import com.studenthelper.app.core.ui.components.ImageCropDialog
@@ -83,6 +85,7 @@ import com.studenthelper.app.core.ui.components.ImageCropUtils
 import com.studenthelper.app.core.ui.components.SmartCameraCaptureDialog
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
+import com.studenthelper.app.feature.tools.labelRes
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -153,7 +156,7 @@ fun PdfWorkstationRoute(
 
     if (showSmartCamera) {
         SmartCameraCaptureDialog(
-            title = "PDF Document Camera",
+            title = stringResource(CoreUiR.string.pdf_camera_title),
             onPhotoCaptured = { capturedUri ->
                 showSmartCamera = false
                 pendingCrop = PendingPdfImageCrop.NewSingleImage(capturedUri)
@@ -166,7 +169,7 @@ fun PdfWorkstationRoute(
         ImageCropDialog(
             imageUri = target.uri,
             initialAspectOption = CropAspectOption.FREE,
-            title = "Crop Image for PDF",
+            title = stringResource(CoreUiR.string.pdf_crop_title),
             onApplyCrop = { result ->
                 pendingCrop = null
                 scope.launch {
@@ -261,7 +264,9 @@ fun PdfWorkstationRoute(
                 putExtra(Intent.EXTRA_STREAM, viewModel.getShareUri(file))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share PDF output"))
+            context.startActivity(
+                Intent.createChooser(intent, context.getString(CoreUiR.string.msg_share_doc_chooser))
+            )
         }
     )
 }
@@ -305,12 +310,12 @@ fun PdfWorkstationScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("PDF Workstation") },
+                title = { Text(stringResource(CoreUiR.string.pdf_workstation_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(CoreUiR.string.action_back)
                         )
                     }
                 }
@@ -333,7 +338,7 @@ fun PdfWorkstationScreen(
                     FilterChip(
                         selected = uiState.toolMode == mode,
                         onClick = { onModeSelected(mode) },
-                        label = { Text(mode.label) }
+                        label = { Text(stringResource(mode.labelRes())) }
                     )
                 }
             }
@@ -349,12 +354,12 @@ fun PdfWorkstationScreen(
                 ) {
                     Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(uiState.activePdf?.displayName ?: "Select PDF Document")
+                    Text(uiState.activePdf?.displayName ?: stringResource(CoreUiR.string.pdf_select_doc))
                 }
 
                 uiState.activePdf?.let { info ->
                     Text(
-                        text = "${info.pageCount} page(s) • ${String.format(java.util.Locale.US, "%.1f", info.sizeBytes / 1024.0)} KB (source file remains untouched)",
+                        text = "${info.pageCount} • ${String.format(java.util.Locale.US, "%.1f", info.sizeBytes / 1024.0)} KB",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -362,19 +367,22 @@ fun PdfWorkstationScreen(
             }
 
             if (uiState.previewBitmaps.isNotEmpty()) {
-                Text("PDF Preview", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(CoreUiR.string.pdf_preview_title), style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(uiState.previewBitmaps) { idx, bmp ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Image(
                                 bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Page ${idx + 1}",
+                                contentDescription = stringResource(CoreUiR.string.pdf_page_n, (idx + 1).toString()),
                                 modifier = Modifier
                                     .size(width = 110.dp, height = 150.dp)
                                     .border(1.dp, MaterialTheme.colorScheme.outline),
                                 contentScale = ContentScale.Fit
                             )
-                            Text("Page ${idx + 1}", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(CoreUiR.string.pdf_page_n, (idx + 1).toString()),
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
                 }
@@ -387,7 +395,7 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("JPG / PNG to PDF", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_images_section), style = MaterialTheme.typography.titleMedium)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -395,22 +403,22 @@ fun PdfWorkstationScreen(
                                 OutlinedButton(onClick = onCaptureCameraImage, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Camera")
+                                    Text(stringResource(CoreUiR.string.action_camera))
                                 }
                                 OutlinedButton(onClick = onPickImages, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Gallery")
+                                    Text(stringResource(CoreUiR.string.action_gallery))
                                 }
                                 OutlinedButton(onClick = onPickFolderImage, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Folder")
+                                    Text(stringResource(CoreUiR.string.action_folder))
                                 }
                             }
                             if (uiState.selectedImageUris.isNotEmpty()) {
                                 Text(
-                                    text = "${uiState.selectedImageUris.size} image(s) queued — tap Crop on any image to adjust",
+                                    text = "${uiState.selectedImageUris.size}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -419,7 +427,10 @@ fun PdfWorkstationScreen(
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             PdfQueuedImageThumbnail(
                                                 uri = uri,
-                                                contentDescription = "Queued image ${idx + 1}",
+                                                contentDescription = stringResource(
+                                                    CoreUiR.string.pdf_cd_queued_image,
+                                                    (idx + 1).toString()
+                                                ),
                                                 modifier = Modifier
                                                     .size(width = 96.dp, height = 112.dp)
                                                     .border(1.dp, MaterialTheme.colorScheme.outline)
@@ -427,11 +438,14 @@ fun PdfWorkstationScreen(
                                             TextButton(onClick = { onCropSelectedImageAt(idx, uri) }) {
                                                 Icon(
                                                     imageVector = Icons.Outlined.Crop,
-                                                    contentDescription = "Crop image ${idx + 1}",
+                                                    contentDescription = stringResource(
+                                                        CoreUiR.string.pdf_cd_crop_image,
+                                                        (idx + 1).toString()
+                                                    ),
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Crop")
+                                                Text(stringResource(CoreUiR.string.action_crop))
                                             }
                                         }
                                     }
@@ -449,8 +463,8 @@ fun PdfWorkstationScreen(
                             OutlinedTextField(
                                 value = uiState.outputFileName,
                                 onValueChange = onOutputFileNameChanged,
-                                label = { Text("Output File Name (optional)") },
-                                placeholder = { Text("e.g. Caste_Certificate") },
+                                label = { Text(stringResource(CoreUiR.string.pdf_output_name_optional)) },
+                                placeholder = { Text(stringResource(CoreUiR.string.pdf_placeholder_certificate)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -459,7 +473,7 @@ fun PdfWorkstationScreen(
                                 unit = uiState.targetSizeUnit,
                                 onSizeInputChanged = onTargetSizeInputChanged,
                                 onUnitChanged = onTargetSizeUnitChanged,
-                                label = "Target Max PDF Size"
+                                label = stringResource(CoreUiR.string.pdf_target_max_size)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
@@ -467,14 +481,14 @@ fun PdfWorkstationScreen(
                                     enabled = uiState.selectedImageUris.isNotEmpty() && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Combined PDF")
+                                    Text(stringResource(CoreUiR.string.pdf_combined_btn))
                                 }
                                 OutlinedButton(
                                     onClick = { onConvertImagesToPdf(true) },
                                     enabled = uiState.selectedImageUris.isNotEmpty() && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Batch 1-per-Image")
+                                    Text(stringResource(CoreUiR.string.pdf_batch_single_btn))
                                 }
                             }
                         }
@@ -487,7 +501,7 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("PDF to JPG / PNG", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_to_images_section), style = MaterialTheme.typography.titleMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PdfExportImageFormat.entries.forEach { fmt ->
                                     FilterChip(
@@ -502,7 +516,7 @@ fun PdfWorkstationScreen(
                                 enabled = uiState.activePdf != null && !uiState.isBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Export Pages as ${uiState.imageExportFormat.label}")
+                                Text(stringResource(CoreUiR.string.pdf_export_pages_as, uiState.imageExportFormat.label))
                             }
                         }
                     }
@@ -514,13 +528,13 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Merge Multiple PDFs", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_merge_title), style = MaterialTheme.typography.titleMedium)
                             OutlinedButton(onClick = onPickMultiplePdfs, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    if (uiState.selectedMergePdfUris.isEmpty()) "Select 2+ PDFs"
-                                    else "${uiState.selectedMergePdfUris.size} PDF(s) selected"
+                                    if (uiState.selectedMergePdfUris.isEmpty()) stringResource(CoreUiR.string.pdf_select_doc)
+                                    else "${uiState.selectedMergePdfUris.size} PDF"
                                 )
                             }
                             Button(
@@ -528,7 +542,7 @@ fun PdfWorkstationScreen(
                                 enabled = uiState.selectedMergePdfUris.size >= 2 && !uiState.isBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Merge PDFs")
+                                Text(stringResource(CoreUiR.string.pdf_merge_btn))
                             }
                         }
                     }
@@ -540,11 +554,11 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Split PDF", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_split_title), style = MaterialTheme.typography.titleMedium)
                             OutlinedTextField(
                                 value = uiState.splitRangeExpression,
                                 onValueChange = onSplitRangeChanged,
-                                label = { Text("Optional page range (e.g. 1-3, 5)") },
+                                label = { Text(stringResource(CoreUiR.string.pdf_split_range_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -554,14 +568,14 @@ fun PdfWorkstationScreen(
                                     enabled = uiState.activePdf != null && uiState.splitRangeExpression.isNotBlank() && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Split Range")
+                                    Text(stringResource(CoreUiR.string.pdf_split_range))
                                 }
                                 OutlinedButton(
                                     onClick = { onSplitPdf(true) },
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Split All Pages")
+                                    Text(stringResource(CoreUiR.string.pdf_split_all))
                                 }
                             }
                         }
@@ -575,14 +589,14 @@ fun PdfWorkstationScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Compress PDF (Target Size KB / MB or Quality ${(uiState.compressionQuality * 100).roundToInt()}%)",
+                                text = "${stringResource(CoreUiR.string.pdf_compress_btn)} (${(uiState.compressionQuality * 100).roundToInt()}%)",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             OutlinedTextField(
                                 value = uiState.outputFileName,
                                 onValueChange = onOutputFileNameChanged,
-                                label = { Text("Output File Name (optional)") },
-                                placeholder = { Text("e.g. Marksheet_Compressed") },
+                                label = { Text(stringResource(CoreUiR.string.pdf_output_name_optional)) },
+                                placeholder = { Text(stringResource(CoreUiR.string.pdf_placeholder_compressed)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -591,10 +605,10 @@ fun PdfWorkstationScreen(
                                 unit = uiState.targetSizeUnit,
                                 onSizeInputChanged = onTargetSizeInputChanged,
                                 onUnitChanged = onTargetSizeUnitChanged,
-                                label = "Target Max Size"
+                                label = stringResource(CoreUiR.string.editor_target_max_size)
                             )
                             Text(
-                                text = "Fallback JPEG quality when target size is empty: ${(uiState.compressionQuality * 100).roundToInt()}%",
+                                text = "${(uiState.compressionQuality * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Slider(
@@ -607,7 +621,7 @@ fun PdfWorkstationScreen(
                                 enabled = uiState.activePdf != null && !uiState.isBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Compress PDF")
+                                Text(stringResource(CoreUiR.string.pdf_compress_btn))
                             }
                         }
                     }
@@ -619,11 +633,11 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Extract, Delete, or Reorder Pages", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_pages_section), style = MaterialTheme.typography.titleMedium)
                             OutlinedTextField(
                                 value = uiState.pageListInput,
                                 onValueChange = onPageListChanged,
-                                label = { Text("Pages (e.g. 1, 3-4 or reorder 3,1,2)") },
+                                label = { Text(stringResource(CoreUiR.string.pdf_pages_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -632,17 +646,17 @@ fun PdfWorkstationScreen(
                                     onClick = onExtractPages,
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Extract") }
+                                ) { Text(stringResource(CoreUiR.string.pdf_extract_btn)) }
                                 OutlinedButton(
                                     onClick = onDeletePages,
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Delete") }
+                                ) { Text(stringResource(CoreUiR.string.action_delete)) }
                                 OutlinedButton(
                                     onClick = onReorderPages,
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Reorder") }
+                                ) { Text(stringResource(CoreUiR.string.pdf_reorder_btn)) }
                             }
                         }
                     }
@@ -654,7 +668,7 @@ fun PdfWorkstationScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Rotate, Adjust Page Size & Add Page Numbers", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(CoreUiR.string.pdf_rotate_size_section), style = MaterialTheme.typography.titleMedium)
                             Button(
                                 onClick = { onRotatePages(90) },
                                 enabled = uiState.activePdf != null && !uiState.isBusy,
@@ -662,7 +676,7 @@ fun PdfWorkstationScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Outlined.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Rotate All Pages 90°")
+                                Text(stringResource(CoreUiR.string.pdf_rotate_all_90))
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PdfPageSizePreset.entries.forEach { preset ->
@@ -676,8 +690,8 @@ fun PdfWorkstationScreen(
                             OutlinedTextField(
                                 value = uiState.outputFileName,
                                 onValueChange = onOutputFileNameChanged,
-                                label = { Text("Output File Name (optional)") },
-                                placeholder = { Text("e.g. Caste_Certificate") },
+                                label = { Text(stringResource(CoreUiR.string.pdf_output_name_optional)) },
+                                placeholder = { Text(stringResource(CoreUiR.string.pdf_placeholder_certificate)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -686,7 +700,7 @@ fun PdfWorkstationScreen(
                                 unit = uiState.targetSizeUnit,
                                 onSizeInputChanged = onTargetSizeInputChanged,
                                 onUnitChanged = onTargetSizeUnitChanged,
-                                label = "Target Max PDF Size"
+                                label = stringResource(CoreUiR.string.pdf_target_max_size)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
@@ -694,14 +708,14 @@ fun PdfWorkstationScreen(
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Resize to ${uiState.pageSizePreset.name}")
+                                    Text(stringResource(CoreUiR.string.pdf_resize_to, uiState.pageSizePreset.name))
                                 }
                                 OutlinedButton(
                                     onClick = onAddPageNumbers,
                                     enabled = uiState.activePdf != null && !uiState.isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Add Page Numbers")
+                                    Text(stringResource(CoreUiR.string.pdf_add_page_numbers))
                                 }
                             }
                         }
@@ -710,7 +724,14 @@ fun PdfWorkstationScreen(
             }
 
             uiState.batchProgress?.let { batch ->
-                Text("Batch: ${batch.completedCount} / ${batch.totalCount}", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(
+                        CoreUiR.string.pdf_batch_progress,
+                        batch.completedCount.toString(),
+                        batch.totalCount.toString()
+                    ),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 LinearProgressIndicator(
                     progress = {
                         if (batch.totalCount == 0) 0f
@@ -760,7 +781,7 @@ fun PdfWorkstationScreen(
                             Button(onClick = onSaveDownloads, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Save")
+                                Text(stringResource(CoreUiR.string.action_save))
                             }
                             result.outputFiles.firstOrNull()?.let { first ->
                                 OutlinedButton(
@@ -769,7 +790,7 @@ fun PdfWorkstationScreen(
                                 ) {
                                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Share")
+                                    Text(stringResource(CoreUiR.string.action_share))
                                 }
                             }
                         }

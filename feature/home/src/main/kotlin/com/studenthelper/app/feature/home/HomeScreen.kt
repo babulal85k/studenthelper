@@ -33,11 +33,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.common.LocaleFormatter
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.StudentHelperLogoMark
+import com.studenthelper.app.core.ui.i18n.LocalAppLanguage
 
 @Composable
 fun HomeRoute(
@@ -75,6 +80,14 @@ fun HomeScreen(
     onOpenVaultAndSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val langTag = LocalAppLanguage.current.code
+    val docCountText = pluralStringResource(
+        CoreUiR.plurals.vault_document_count,
+        uiState.vaultDocumentCount,
+        uiState.vaultDocumentCount
+    )
+    val dpiText = LocaleFormatter.formatCount(uiState.defaultPrintDpi, langTag)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -89,12 +102,12 @@ fun HomeScreen(
                 StudentHelperLogoMark(size = 44.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "StudentHelper",
+                        text = stringResource(CoreUiR.string.brand_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Offline Photo, Document & Print Utility",
+                        text = stringResource(CoreUiR.string.home_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -115,7 +128,7 @@ fun HomeScreen(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "100% Offline",
+                            text = stringResource(CoreUiR.string.home_badge_offline),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -126,7 +139,7 @@ fun HomeScreen(
 
         item {
             Text(
-                text = "Photo & Print Studios",
+                text = stringResource(CoreUiR.string.home_section_photo_print),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp)
@@ -135,8 +148,8 @@ fun HomeScreen(
 
         item {
             UtilityFeatureCard(
-                title = "Photo & Document Editor",
-                subtitle = "4-corner crop, perspective fix, adjustments, background removal, DPI & physical print size, KB/MB optimization",
+                title = stringResource(CoreUiR.string.home_card_editor_title),
+                subtitle = stringResource(CoreUiR.string.home_card_editor_desc),
                 icon = Icons.Outlined.Tune,
                 highlighted = true,
                 onClick = onOpenPhotoEditor
@@ -149,15 +162,15 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CompactUtilityCard(
-                    title = "Passport Print Studio",
-                    subtitle = "4×6 glossy, A4, A3, Auto Arrange & cutting guides",
+                    title = stringResource(CoreUiR.string.home_card_print_title),
+                    subtitle = stringResource(CoreUiR.string.home_card_print_desc),
                     icon = Icons.Outlined.Print,
                     onClick = onOpenPrintStudio,
                     modifier = Modifier.weight(1f)
                 )
                 CompactUtilityCard(
-                    title = "ID Card Print Studio",
-                    subtitle = "Aadhaar & PAN front/back at exact 85.6×54 mm",
+                    title = stringResource(CoreUiR.string.home_card_id_title),
+                    subtitle = stringResource(CoreUiR.string.home_card_id_desc),
                     icon = Icons.Outlined.Badge,
                     onClick = onOpenIdCardStudio,
                     modifier = Modifier.weight(1f)
@@ -167,7 +180,7 @@ fun HomeScreen(
 
         item {
             Text(
-                text = "Document & PDF Tools",
+                text = stringResource(CoreUiR.string.home_section_doc_pdf),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp)
@@ -180,15 +193,15 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CompactUtilityCard(
-                    title = "Document Scanner",
-                    subtitle = "CameraX capture, perspective warp & offline OCR",
+                    title = stringResource(CoreUiR.string.home_card_scanner_title),
+                    subtitle = stringResource(CoreUiR.string.home_card_scanner_desc),
                     icon = Icons.Outlined.DocumentScanner,
                     onClick = onOpenScanner,
                     modifier = Modifier.weight(1f)
                 )
                 CompactUtilityCard(
-                    title = "PDF Workstation",
-                    subtitle = "Images to PDF, merge, split, compress & reorder",
+                    title = stringResource(CoreUiR.string.home_card_pdf_title),
+                    subtitle = stringResource(CoreUiR.string.home_card_pdf_desc),
                     icon = Icons.Outlined.PictureAsPdf,
                     onClick = onOpenPdfWorkstation,
                     modifier = Modifier.weight(1f)
@@ -198,8 +211,8 @@ fun HomeScreen(
 
         item {
             UtilityFeatureCard(
-                title = "Quick Photo & Signature Compressor",
-                subtitle = "Fast KB/MB compression, batch resize, signature background cleanup & format conversion",
+                title = stringResource(CoreUiR.string.home_card_compressor_title),
+                subtitle = stringResource(CoreUiR.string.home_card_compressor_desc),
                 icon = Icons.Outlined.Compress,
                 highlighted = false,
                 onClick = onOpenPhotoStudio
@@ -208,7 +221,7 @@ fun HomeScreen(
 
         item {
             Text(
-                text = "Local Storage & Print History",
+                text = stringResource(CoreUiR.string.home_section_vault_history),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp)
@@ -217,8 +230,8 @@ fun HomeScreen(
 
         item {
             UtilityFeatureCard(
-                title = "Encrypted Vault & Print History",
-                subtitle = "${uiState.vaultDocumentCount} encrypted local document(s) • Default Print DPI: ${uiState.defaultPrintDpi} DPI • Settings & Theme",
+                title = stringResource(CoreUiR.string.home_card_vault_title),
+                subtitle = stringResource(CoreUiR.string.home_card_vault_subtitle, docCountText, dpiText),
                 icon = Icons.Outlined.FolderSpecial,
                 highlighted = false,
                 onClick = onOpenVaultAndSettings

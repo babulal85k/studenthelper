@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.ToolsStrings
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditHistoryStack
 import com.studenthelper.app.feature.tools.photoeditor.domain.PhysicalUnit
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiDimensionCalculator
@@ -83,7 +85,8 @@ data class PrintStudioUiState(
 @HiltViewModel
 class PrintStudioViewModel @Inject constructor(
     private val exporter: PrintSheetExporter,
-    private val repository: PrintStudioRepository
+    private val repository: PrintStudioRepository,
+    private val strings: ToolsStrings
 ) : ViewModel() {
 
     private var history = EditHistoryStack(PrintProject())
@@ -262,7 +265,7 @@ class PrintStudioViewModel @Inject constructor(
 
             if (addedIds.isEmpty()) {
                 _uiState.update {
-                    it.copy(errorMessage = "Cannot access selected image(s). Please try another photo.")
+                    it.copy(errorMessage = strings.get(CoreUiR.string.print_error_cannot_access_images))
                 }
                 return@launch
             }
@@ -321,13 +324,13 @@ class PrintStudioViewModel @Inject constructor(
         val state = _uiState.value
         val targets = state.project.photos.filter { it.id in state.selectedPhotoIds }
         if (targets.isEmpty()) {
-            _uiState.update { it.copy(statusMessage = "Select a photo to copy.") }
+            _uiState.update { it.copy(statusMessage = strings.get(CoreUiR.string.print_status_select_copy)) }
             return
         }
         _uiState.update {
             it.copy(
                 clipboard = targets,
-                statusMessage = "Copied ${targets.size} object(s) to clipboard."
+                statusMessage = strings.get(CoreUiR.string.print_status_copied_n, targets.size.toString())
             )
         }
     }
@@ -335,7 +338,7 @@ class PrintStudioViewModel @Inject constructor(
     fun pasteFromClipboard() {
         val state = _uiState.value
         if (state.clipboard.isEmpty()) {
-            _uiState.update { it.copy(statusMessage = "Clipboard is empty.") }
+            _uiState.update { it.copy(statusMessage = strings.get(CoreUiR.string.print_status_clipboard_empty)) }
             return
         }
         var nextZ = (state.project.photos.maxOfOrNull { it.zIndex } ?: 0) + 1
@@ -583,7 +586,7 @@ class PrintStudioViewModel @Inject constructor(
             state.project.photos.map { it.id }.toSet()
         }
         if (targetIds.size < 3) {
-            _uiState.update { it.copy(statusMessage = "Select at least 3 photos to distribute evenly.") }
+            _uiState.update { it.copy(statusMessage = strings.get(CoreUiR.string.print_status_distribute_min3)) }
             return
         }
         val distributed = PrintLayoutEngine.distributeSelected(
@@ -601,7 +604,7 @@ class PrintStudioViewModel @Inject constructor(
         val state = _uiState.value
         val template = state.primarySelectedPhoto ?: state.project.photos.firstOrNull()
         if (template == null) {
-            _uiState.update { it.copy(statusMessage = "Add a photo first to run Auto Arrange.") }
+            _uiState.update { it.copy(statusMessage = strings.get(CoreUiR.string.print_status_add_first)) }
             return
         }
         val result = PrintLayoutEngine.autoArrange(
@@ -782,9 +785,13 @@ class PrintStudioViewModel @Inject constructor(
                 repository.saveProject(_uiState.value.project)
             }.onSuccess {
                 refreshSavedProjects()
-                _uiState.update { it.copy(statusMessage = "Saved project '${it.project.name}' locally.") }
+                _uiState.update {
+                    it.copy(statusMessage = strings.get(CoreUiR.string.print_status_saved_project, it.project.name))
+                }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.localizedMessage ?: "Failed to save project.") }
+                _uiState.update {
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.print_error_open_project))
+                }
             }
         }
     }
@@ -793,11 +800,11 @@ class PrintStudioViewModel @Inject constructor(
         viewModelScope.launch {
             val loaded = repository.loadProject(projectId)
             if (loaded == null) {
-                _uiState.update { it.copy(errorMessage = "Saved project could not be opened.") }
+                _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.print_error_open_project)) }
                 return@launch
             }
             history.reset(loaded)
-            applyProjectWithoutCommit(loaded, status = "Reopened '${loaded.name}'.")
+            applyProjectWithoutCommit(loaded, status = loaded.name)
             loadMissingThumbnails(loaded)
         }
     }
@@ -812,7 +819,7 @@ class PrintStudioViewModel @Inject constructor(
     fun exportSheet(overrideFormat: PrintExportFormat? = null) {
         val project = _uiState.value.project
         if (project.photos.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Add at least one photo before exporting.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.print_error_add_before_export)) }
             return
         }
         exportJob?.cancel()
@@ -821,7 +828,7 @@ class PrintStudioViewModel @Inject constructor(
                 it.copy(
                     isExporting = true,
                     exportProgress = 0.05f,
-                    exportStatusText = "Starting export...",
+                    exportStatusText = "",
                     errorMessage = null
                 )
             }
@@ -840,7 +847,12 @@ class PrintStudioViewModel @Inject constructor(
                         exportProgress = 1f,
                         exportStatusText = "",
                         lastExportResult = result,
-                        statusMessage = "Exported ${result.format.label} (${result.pixelWidth}×${result.pixelHeight} px)."
+                        statusMessage = strings.get(
+                            CoreUiR.string.print_status_exported_sheet,
+                            result.format.label,
+                            result.pixelWidth.toString(),
+                            result.pixelHeight.toString()
+                        )
                     )
                 }
             }.onFailure { err ->
@@ -849,7 +861,7 @@ class PrintStudioViewModel @Inject constructor(
                         isExporting = false,
                         exportProgress = 0f,
                         exportStatusText = "",
-                        errorMessage = err.localizedMessage ?: "Export failed."
+                        errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file)
                     )
                 }
             }
@@ -859,7 +871,7 @@ class PrintStudioViewModel @Inject constructor(
     fun preparePdfForSystemPrint() {
         val project = _uiState.value.project
         if (project.photos.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Add at least one photo before printing.") }
+            _uiState.update { it.copy(errorMessage = strings.get(CoreUiR.string.print_error_add_before_print)) }
             return
         }
         exportJob?.cancel()
@@ -868,7 +880,7 @@ class PrintStudioViewModel @Inject constructor(
                 it.copy(
                     isExporting = true,
                     exportProgress = 0.25f,
-                    exportStatusText = "Preparing exact-size print PDF...",
+                    exportStatusText = "",
                     errorMessage = null
                 )
             }
@@ -888,7 +900,8 @@ class PrintStudioViewModel @Inject constructor(
                     it.copy(
                         isExporting = false,
                         exportProgress = 0f,
-                        errorMessage = err.localizedMessage ?: "Could not prepare print PDF."
+                        exportStatusText = "",
+                        errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.print_service_unavailable)
                     )
                 }
             }
@@ -905,9 +918,13 @@ class PrintStudioViewModel @Inject constructor(
             runCatching {
                 exporter.saveToDeviceMediaStore(last.outputFile, last.format)
             }.onSuccess {
-                _uiState.update { it.copy(statusMessage = "Saved ${last.outputFile.name} to device storage.") }
+                _uiState.update {
+                    it.copy(statusMessage = strings.get(CoreUiR.string.editor_status_saved_device, last.outputFile.name))
+                }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.localizedMessage ?: "Failed to save to device.") }
+                _uiState.update {
+                    it.copy(errorMessage = err.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
+                }
             }
         }
     }

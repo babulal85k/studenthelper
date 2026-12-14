@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studenthelper.app.core.model.FileSizeConverter
 import com.studenthelper.app.core.model.FileSizeUnit
+import com.studenthelper.app.core.ui.R as CoreUiR
+import com.studenthelper.app.feature.tools.ToolsStrings
 import com.studenthelper.app.feature.tools.pdf.PdfWorkstationEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +38,8 @@ data class DocumentScannerUiState(
 @HiltViewModel
 class DocumentScannerViewModel @Inject constructor(
     private val scannerEngine: DocumentScannerEngine,
-    private val pdfEngine: PdfWorkstationEngine
+    private val pdfEngine: PdfWorkstationEngine,
+    private val strings: ToolsStrings
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DocumentScannerUiState())
@@ -95,12 +98,18 @@ class DocumentScannerViewModel @Inject constructor(
                         pages = updated,
                         activePageIndex = updated.lastIndex,
                         isBusy = false,
-                        statusMessage = "Captured page ${updated.size} locally."
+                        statusMessage = strings.get(
+                            CoreUiR.string.scanner_status_captured_page,
+                            updated.size.toString()
+                        )
                     )
                 }
             } catch (t: Throwable) {
                 _uiState.update {
-                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: "Failed to process scan")
+                    it.copy(
+                        isBusy = false,
+                        errorMessage = t.localizedMessage ?: strings.get(CoreUiR.string.error_cannot_access_image)
+                    )
                 }
             }
         }
@@ -139,12 +148,18 @@ class DocumentScannerViewModel @Inject constructor(
                         pages = updated,
                         activePageIndex = updated.lastIndex,
                         isBusy = false,
-                        statusMessage = "Imported ${added.size} page(s) locally."
+                        statusMessage = strings.get(
+                            CoreUiR.string.scanner_status_imported_pages,
+                            added.size.toString()
+                        )
                     )
                 }
             } catch (t: Throwable) {
                 _uiState.update {
-                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: "Failed to import image")
+                    it.copy(
+                        isBusy = false,
+                        errorMessage = t.localizedMessage ?: strings.get(CoreUiR.string.error_cannot_access_image)
+                    )
                 }
             }
         }
@@ -202,12 +217,12 @@ class DocumentScannerViewModel @Inject constructor(
                     state.copy(
                         pages = updated,
                         isBusy = false,
-                        statusMessage = "Local OCR completed (${script.label})."
+                        statusMessage = strings.get(CoreUiR.string.scanner_status_ocr_done, script.label)
                     )
                 }
             } catch (t: Throwable) {
                 _uiState.update {
-                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: "OCR failed")
+                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: strings.get(CoreUiR.string.error_cannot_access_image))
                 }
             }
         }
@@ -232,20 +247,22 @@ class DocumentScannerViewModel @Inject constructor(
                 )
                 pdfEngine.saveToDownloads(pdf, "application/pdf")
                 val sizeLabel = FileSizeConverter.formatBytes(pdf.length())
-                val limitNote = if (targetBytes != null && pdf.length() > targetBytes) {
-                    " (minimum achieved; target was ${FileSizeConverter.formatBytes(targetBytes)})"
-                } else ""
                 _uiState.update {
                     it.copy(
                         isBusy = false,
                         exportedFile = pdf,
                         exportedMimeType = "application/pdf",
-                        statusMessage = "Saved ${pdf.name} ($sizeLabel, ${pages.size} page(s))$limitNote to Downloads."
+                        statusMessage = strings.get(
+                            CoreUiR.string.scanner_status_saved_pdf,
+                            pdf.name,
+                            sizeLabel,
+                            pages.size.toString()
+                        )
                     )
                 }
             } catch (t: Throwable) {
                 _uiState.update {
-                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: "PDF export failed")
+                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
                 }
             }
         }
@@ -274,12 +291,16 @@ class DocumentScannerViewModel @Inject constructor(
                         isBusy = false,
                         exportedFile = jpg,
                         exportedMimeType = "image/jpeg",
-                        statusMessage = "Saved ${jpg.name} ($sizeLabel) to Downloads."
+                        statusMessage = strings.get(
+                            CoreUiR.string.scanner_status_saved_jpg,
+                            jpg.name,
+                            sizeLabel
+                        )
                     )
                 }
             } catch (t: Throwable) {
                 _uiState.update {
-                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: "JPG export failed")
+                    it.copy(isBusy = false, errorMessage = t.localizedMessage ?: strings.get(CoreUiR.string.msg_cannot_access_file))
                 }
             }
         }

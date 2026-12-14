@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$d خفیہ دستاویز</item>
+        <item quantity="other">%1$d خفیہ دستاویزات</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$d اسکین شدہ صفحہ</item>
+        <item quantity="other">%1$d اسکین شدہ صفحات</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$d تصویر منتخب</item>
+        <item quantity="other">%1$d تصاویر منتخب</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$d تصویر</item>
+        <item quantity="other">%1$d تصاویر</item>
+    </plurals>
+</resources>

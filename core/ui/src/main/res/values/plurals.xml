@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$d encrypted local document</item>
+        <item quantity="other">%1$d encrypted local documents</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$d scanned page</item>
+        <item quantity="other">%1$d scanned pages</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$d image selected</item>
+        <item quantity="other">%1$d images selected</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+</resources>

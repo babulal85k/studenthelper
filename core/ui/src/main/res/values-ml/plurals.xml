@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="vault_document_count">
+        <item quantity="one">%1$d എൻക്രിപ്റ്റഡ് രേഖ</item>
+        <item quantity="other">%1$d എൻക്രിപ്റ്റഡ് രേഖകൾ</item>
+    </plurals>
+    <plurals name="scanned_pages_count">
+        <item quantity="one">%1$d സ്കാൻ ചെയ്ത പേജ്</item>
+        <item quantity="other">%1$d സ്കാൻ ചെയ്ത പേജുകൾ</item>
+    </plurals>
+    <plurals name="selected_images_count">
+        <item quantity="one">%1$d ചിത്രം തിരഞ്ഞെടുത്തു</item>
+        <item quantity="other">%1$d ചിത്രങ്ങൾ തിരഞ്ഞെടുത്തു</item>
+    </plurals>
+    <plurals name="arranged_photos_count">
+        <item quantity="one">%1$d ഫോട്ടോ</item>
+        <item quantity="other">%1$d ഫോട്ടോകൾ</item>
+    </plurals>
+</resources>

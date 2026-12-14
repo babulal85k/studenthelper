@@ -46,16 +46,14 @@ class BackgroundAndOverlayEngine @Inject constructor() {
         SubjectSegmentation.getClient(options)
     }
 
-    suspend fun applyBackground(
+    /**
+     * Runs on-device ML Kit Subject Segmentation once and extracts a reusable [FloatArray] mask
+     * so interactive background color & edge-refinement changes do not re-run ML Kit inference.
+     */
+    suspend fun computeForegroundMask(
         source: Bitmap,
-        settings: BackgroundSettings,
-        exportFormat: EditorExportFormat,
         warnings: MutableList<String>
-    ): Bitmap {
-        if (settings.mode == EditorBackgroundMode.ORIGINAL) return source
-
-        val bgColor: Int? = resolveBackgroundColor(settings, exportFormat, warnings)
-
+    ): FloatArray? {
         val confidenceMask = runCatching {
             val result = segmenter.process(InputImage.fromBitmap(source, 0)).awaitMlKit()
             result.foregroundConfidenceMask
@@ -64,8 +62,29 @@ class BackgroundAndOverlayEngine @Inject constructor() {
                 "On-device subject segmentation unavailable (${err.localizedMessage ?: "model downloading"}); use the manual Eraser tool for edge refinement."
             )
             null
-        } ?: return source
+        } ?: return null
 
+        confidenceMask.rewind()
+        val count = min(source.width * source.height, confidenceMask.remaining())
+        val copy = FloatArray(count)
+        confidenceMask.get(copy, 0, count)
+        return copy
+    }
+
+    /**
+     * Composites a cached foreground confidence [mask] onto [source] using [settings]
+     * without re-running ML Kit segmentation.
+     */
+    fun applyBackgroundWithMask(
+        source: Bitmap,
+        mask: FloatArray,
+        settings: BackgroundSettings,
+        exportFormat: EditorExportFormat,
+        warnings: MutableList<String>
+    ): Bitmap {
+        if (settings.mode == EditorBackgroundMode.ORIGINAL) return source
+
+        val bgColor: Int? = resolveBackgroundColor(settings, exportFormat, warnings)
         val w = source.width
         val h = source.height
         val pixels = IntArray(w * h)
@@ -81,10 +100,9 @@ class BackgroundAndOverlayEngine @Inject constructor() {
         val bgG = if (bgColor != null) Color.green(bgColor) else 0
         val bgB = if (bgColor != null) Color.blue(bgColor) else 0
 
-        confidenceMask.rewind()
-        val limit = min(pixels.size, confidenceMask.remaining())
+        val limit = min(pixels.size, mask.size)
         for (i in 0 until limit) {
-            val conf = confidenceMask.get()
+            val conf = mask[i]
             val alphaFactor = when {
                 conf >= highCut -> 1f
                 conf <= lowCut -> 0f
@@ -97,7 +115,6 @@ class BackgroundAndOverlayEngine @Inject constructor() {
             val b = Color.blue(px)
 
             pixels[i] = if (bgColor == null) {
-                // Transparent background (PNG / WebP)
                 val outAlpha = (alphaFactor * Color.alpha(px)).roundToInt().coerceIn(0, 255)
                 Color.argb(outAlpha, r, g, b)
             } else {
@@ -111,6 +128,17 @@ class BackgroundAndOverlayEngine @Inject constructor() {
         val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         output.setPixels(pixels, 0, w, 0, 0, w, h)
         return output
+    }
+
+    suspend fun applyBackground(
+        source: Bitmap,
+        settings: BackgroundSettings,
+        exportFormat: EditorExportFormat,
+        warnings: MutableList<String>
+    ): Bitmap {
+        if (settings.mode == EditorBackgroundMode.ORIGINAL) return source
+        val mask = computeForegroundMask(source, warnings) ?: return source
+        return applyBackgroundWithMask(source, mask, settings, exportFormat, warnings)
     }
 
     /**

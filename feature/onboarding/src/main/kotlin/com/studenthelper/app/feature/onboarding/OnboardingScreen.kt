@@ -23,11 +23,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studenthelper.app.core.model.SupportedLanguage
+import com.studenthelper.app.core.ui.R as CoreUiR
 import com.studenthelper.app.core.ui.components.StudentHelperLogoMark
 
 @Composable
@@ -70,12 +72,12 @@ fun OnboardingScreen(
             StudentHelperLogoMark(size = 76.dp)
 
             Text(
-                text = "StudentHelper",
+                text = stringResource(CoreUiR.string.brand_name),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Standalone Offline Photo, Document & Print Utility",
+                text = stringResource(CoreUiR.string.onboarding_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -89,12 +91,12 @@ fun OnboardingScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Private & 100% On-Device",
+                        text = stringResource(CoreUiR.string.onboarding_privacy_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "• Edit photos with exact DPI, mm/in dimensions, and KB/MB limits\n• Arrange passport photos & Aadhaar/PAN ID cards for A4 or 4×6 glossy printing\n• Scan documents, build PDFs, and store files in your encrypted local vault\n• No backend server, no account required, no cloud uploads",
+                        text = stringResource(CoreUiR.string.onboarding_privacy_bullets),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -106,7 +108,7 @@ fun OnboardingScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Choose App Language",
+                    text = stringResource(CoreUiR.string.onboarding_choose_language),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -129,7 +131,7 @@ fun OnboardingScreen(
                 onClick = onContinue,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Get Started Offline")
+                Text(stringResource(CoreUiR.string.onboarding_continue))
             }
         }
     }
