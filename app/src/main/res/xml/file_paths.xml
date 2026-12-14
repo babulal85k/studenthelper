@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="camera_captures" path="camera_captures/" />
+    <cache-path name="cropped_imports" path="cropped_imports/" />
+    <cache-path name="drive_downloads" path="drive_downloads/" />
+    <files-path name="studio_exports" path="studio_exports/" />
+    <files-path name="scanner_pages" path="scanner_pages/" />
+    <files-path name="pdf_exports" path="pdf_exports/" />
+</paths>

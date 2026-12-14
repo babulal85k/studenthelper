@@ -1,0 +1,570 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "1ed5605a037c0bad0d5346bbf6d83240",
+    "entities": [
+      {
+        "tableName": "recruitments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `referenceNumber` TEXT NOT NULL, `title` TEXT NOT NULL, `authorityId` TEXT NOT NULL, `authorityName` TEXT NOT NULL, `authorityCode` TEXT NOT NULL, `category` TEXT NOT NULL, `stateCodesJson` TEXT NOT NULL, `vacancyCount` INTEGER, `qualificationSummary` TEXT, `ageLimitSummary` TEXT, `categoryRelaxationsSummary` TEXT, `applicationFeeSummary` TEXT, `salarySummary` TEXT, `selectionProcedureJson` TEXT NOT NULL, `openingDateIso` TEXT, `closingDateIso` TEXT, `examDateIso` TEXT, `officialNotificationUrl` TEXT, `officialApplicationUrl` TEXT, `verificationStatus` TEXT NOT NULL, `lastVerifiedAtIso` TEXT, `revisionNumber` INTEGER NOT NULL, `revisionNotes` TEXT, `isMachineTranslated` INTEGER NOT NULL, `cachedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "referenceNumber",
+            "columnName": "referenceNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorityId",
+            "columnName": "authorityId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorityName",
+            "columnName": "authorityName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorityCode",
+            "columnName": "authorityCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stateCodesJson",
+            "columnName": "stateCodesJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vacancyCount",
+            "columnName": "vacancyCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qualificationSummary",
+            "columnName": "qualificationSummary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ageLimitSummary",
+            "columnName": "ageLimitSummary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "categoryRelaxationsSummary",
+            "columnName": "categoryRelaxationsSummary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "applicationFeeSummary",
+            "columnName": "applicationFeeSummary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "salarySummary",
+            "columnName": "salarySummary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectionProcedureJson",
+            "columnName": "selectionProcedureJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openingDateIso",
+            "columnName": "openingDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "closingDateIso",
+            "columnName": "closingDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "examDateIso",
+            "columnName": "examDateIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "officialNotificationUrl",
+            "columnName": "officialNotificationUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "officialApplicationUrl",
+            "columnName": "officialApplicationUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "verificationStatus",
+            "columnName": "verificationStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastVerifiedAtIso",
+            "columnName": "lastVerifiedAtIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revisionNumber",
+            "columnName": "revisionNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revisionNotes",
+            "columnName": "revisionNotes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isMachineTranslated",
+            "columnName": "isMachineTranslated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cachedAtEpochMs",
+            "columnName": "cachedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_recruitments_authorityCode",
+            "unique": false,
+            "columnNames": [
+              "authorityCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recruitments_authorityCode` ON `${TABLE_NAME}` (`authorityCode`)"
+          },
+          {
+            "name": "index_recruitments_closingDateIso",
+            "unique": false,
+            "columnNames": [
+              "closingDateIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recruitments_closingDateIso` ON `${TABLE_NAME}` (`closingDateIso`)"
+          },
+          {
+            "name": "index_recruitments_verificationStatus",
+            "unique": false,
+            "columnNames": [
+              "verificationStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recruitments_verificationStatus` ON `${TABLE_NAME}` (`verificationStatus`)"
+          }
+        ]
+      },
+      {
+        "tableName": "saved_recruitments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`recruitmentId` TEXT NOT NULL, `savedAtEpochMs` INTEGER NOT NULL, `applicationStatus` TEXT NOT NULL, `notes` TEXT, PRIMARY KEY(`recruitmentId`))",
+        "fields": [
+          {
+            "fieldPath": "recruitmentId",
+            "columnName": "recruitmentId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAtEpochMs",
+            "columnName": "savedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "applicationStatus",
+            "columnName": "applicationStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "recruitmentId"
+          ]
+        }
+      },
+      {
+        "tableName": "news_notices",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `summary` TEXT NOT NULL, `authorityName` TEXT NOT NULL, `stateCode` TEXT NOT NULL, `sourceUrl` TEXT NOT NULL, `publishedAtIso` TEXT NOT NULL, `retrievedAtIso` TEXT NOT NULL, `verificationStatus` TEXT NOT NULL, `revisionNumber` INTEGER NOT NULL, `relatedRecruitmentId` TEXT, `isMachineTranslated` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorityName",
+            "columnName": "authorityName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stateCode",
+            "columnName": "stateCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceUrl",
+            "columnName": "sourceUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publishedAtIso",
+            "columnName": "publishedAtIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retrievedAtIso",
+            "columnName": "retrievedAtIso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verificationStatus",
+            "columnName": "verificationStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revisionNumber",
+            "columnName": "revisionNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "relatedRecruitmentId",
+            "columnName": "relatedRecruitmentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isMachineTranslated",
+            "columnName": "isMachineTranslated",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_news_notices_type",
+            "unique": false,
+            "columnNames": [
+              "type"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_news_notices_type` ON `${TABLE_NAME}` (`type`)"
+          },
+          {
+            "name": "index_news_notices_publishedAtIso",
+            "unique": false,
+            "columnNames": [
+              "publishedAtIso"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_news_notices_publishedAtIso` ON `${TABLE_NAME}` (`publishedAtIso`)"
+          }
+        ]
+      },
+      {
+        "tableName": "document_vault",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `category` TEXT NOT NULL, `mimeType` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `encryptedFileName` TEXT NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mimeType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "sizeBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encryptedFileName",
+            "columnName": "encryptedFileName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_document_vault_category",
+            "unique": false,
+            "columnNames": [
+              "category"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_document_vault_category` ON `${TABLE_NAME}` (`category`)"
+          }
+        ]
+      },
+      {
+        "tableName": "deadline_reminders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `recruitmentId` TEXT, `title` TEXT NOT NULL, `message` TEXT NOT NULL, `reminderType` TEXT NOT NULL, `triggerAtEpochMs` INTEGER NOT NULL, `revisionNumber` INTEGER NOT NULL, `isCancelled` INTEGER NOT NULL, `workRequestId` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recruitmentId",
+            "columnName": "recruitmentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderType",
+            "columnName": "reminderType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggerAtEpochMs",
+            "columnName": "triggerAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revisionNumber",
+            "columnName": "revisionNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCancelled",
+            "columnName": "isCancelled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workRequestId",
+            "columnName": "workRequestId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_deadline_reminders_recruitmentId",
+            "unique": false,
+            "columnNames": [
+              "recruitmentId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_deadline_reminders_recruitmentId` ON `${TABLE_NAME}` (`recruitmentId`)"
+          },
+          {
+            "name": "index_deadline_reminders_triggerAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "triggerAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_deadline_reminders_triggerAtEpochMs` ON `${TABLE_NAME}` (`triggerAtEpochMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "student_profile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `fullName` TEXT NOT NULL, `dateOfBirthIso` TEXT, `domicileStateCode` TEXT, `preferredLanguageCode` TEXT NOT NULL, `highestQualification` TEXT, `qualificationsJson` TEXT NOT NULL, `examInterestsJson` TEXT NOT NULL, `category` TEXT, `notificationsEnabled` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullName",
+            "columnName": "fullName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateOfBirthIso",
+            "columnName": "dateOfBirthIso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "domicileStateCode",
+            "columnName": "domicileStateCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "preferredLanguageCode",
+            "columnName": "preferredLanguageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "highestQualification",
+            "columnName": "highestQualification",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "qualificationsJson",
+            "columnName": "qualificationsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "examInterestsJson",
+            "columnName": "examInterestsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notificationsEnabled",
+            "columnName": "notificationsEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1ed5605a037c0bad0d5346bbf6d83240')"
+    ]
+  }
+}

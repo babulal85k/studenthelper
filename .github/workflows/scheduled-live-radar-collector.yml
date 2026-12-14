@@ -1,0 +1,51 @@
+name: StudentHelper Scheduled Official Collector (Firebase Firestore)
+
+on:
+  schedule:
+    # Runs automatically every hour on GitHub Actions free tier
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run collectors without writing to Firestore'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  collect-official-notices:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout StudentHelper repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Generate Prisma client types
+        run: npx prisma generate
+
+      - name: Run compliant official collectors -> Firebase Cloud Firestore
+        env:
+          FIREBASE_PROJECT_ID: studenthelper-b6a8e
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ] || [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Running in --dry-run mode (set repository secret FIREBASE_SERVICE_ACCOUNT_JSON to enable live Firestore writes)."
+            npm run collect:firestore -- --dry-run
+          else
+            npm run collect:firestore
+          fi

@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">એક્ઝામસાથી</string>
+    <string name="nav_home">હોમ</string>
+    <string name="nav_jobs">ભરતી</string>
+    <string name="nav_camera">કેમેરા</string>
+    <string name="nav_tools">ટૂલ્સ</string>
+    <string name="nav_news">સમાચાર</string>
+    <string name="nav_profile">પ્રોફાઇલ</string>
+    <string name="onboarding_choose_language">તમારી ભાષા પસંદ કરો</string>
+    <string name="onboarding_choose_state">પસંદગીનું રાજ્ય / પ્રદેશ પસંદ કરો</string>
+    <string name="onboarding_continue">આગળ વધો</string>
+    <string name="onboarding_skip">હમણાં છોડો</string>
+</resources>

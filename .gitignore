@@ -1,0 +1,37 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches/
+/.idea/libraries/
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+build/
+.kotlin/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Node / Next.js / NestJS
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+backend/storage/
+
+# Secrets & local env
+.env
+.env.local
+.env.*.local
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*firebase*key*.json
+*admin-key*.json
+*.jks
+*.keystore

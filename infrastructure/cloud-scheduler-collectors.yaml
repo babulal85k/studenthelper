@@ -1,0 +1,47 @@
+# StudentHelper Live Information Aggregation Engine
+# Managed Google Cloud Scheduler & Cloud Tasks Configuration (Template)
+# Replace ${PROJECT_ID}, ${REGION}, ${BACKEND_URL}, and ${SCHEDULER_SA_EMAIL} via CI/CD or Secret Manager.
+# NEVER hardcode service account keys or credentials in this file.
+
+cloudTasksQueues:
+  - name: projects/${PROJECT_ID}/locations/${REGION}/queues/studenthelper-collector-queue
+    rateLimits:
+      maxDispatchesPerSecond: 2
+      maxConcurrentDispatches: 4
+    retryConfig:
+      maxAttempts: 4
+      minBackoff: 30s
+      maxBackoff: 600s
+      maxDoublings: 3
+
+  - name: projects/${PROJECT_ID}/locations/${REGION}/queues/studenthelper-fcm-dispatch-queue
+    rateLimits:
+      maxDispatchesPerSecond: 5
+      maxConcurrentDispatches: 5
+    retryConfig:
+      maxAttempts: 5
+      minBackoff: 15s
+      maxBackoff: 300s
+
+schedulerJobs:
+  - name: studenthelper-run-due-active-collectors
+    description: "Trigger due official recruitment and results collectors every 15 minutes (respecting per-source intervals and locks)"
+    schedule: "*/15 * * * *"
+    timeZone: "Asia/Kolkata"
+    httpTarget:
+      uri: "${BACKEND_URL}/api/v1/collectors/run-due"
+      httpMethod: POST
+      oidcToken:
+        serviceAccountEmail: "${SCHEDULER_SA_EMAIL}"
+        audience: "${BACKEND_URL}"
+
+  - name: studenthelper-search-index-health-check
+    description: "Reconcile verified PostgreSQL records with Typesense search index every 6 hours"
+    schedule: "0 */6 * * *"
+    timeZone: "Asia/Kolkata"
+    httpTarget:
+      uri: "${BACKEND_URL}/api/v1/search/admin/reindex"
+      httpMethod: POST
+      oidcToken:
+        serviceAccountEmail: "${SCHEDULER_SA_EMAIL}"
+        audience: "${BACKEND_URL}"

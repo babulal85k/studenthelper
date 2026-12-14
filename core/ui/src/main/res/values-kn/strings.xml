@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">ಎಕ್ಸಾಮ್‌ಸಾಥಿ</string>
+    <string name="nav_home">ಮುಖಪುಟ</string>
+    <string name="nav_jobs">ಉದ್ಯೋಗಗಳು</string>
+    <string name="nav_camera">ಕ್ಯಾಮೆರಾ</string>
+    <string name="nav_tools">ಸಾಧನಗಳು</string>
+    <string name="nav_news">ಸುದ್ದಿ</string>
+    <string name="nav_profile">ಪ್ರೊಫೈಲ್</string>
+    <string name="onboarding_choose_language">ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
+    <string name="onboarding_choose_state">ರಾಜ್ಯ / ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
+    <string name="onboarding_continue">ಮುಂದುವರಿಸಿ</string>
+    <string name="onboarding_skip">ಈಗ ಬಿಟ್ಟುಬಿಡಿ</string>
+</resources>

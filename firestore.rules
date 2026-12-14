@@ -1,0 +1,326 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — StudentHelper Cloud Firestore Backend
+// ===============================================================
+//
+// Collection: recruitments/{recruitmentId}
+// Document ID: UUID or stable recruitment ID
+// Fields:
+//   - id: string (required, 1..120 chars)
+//   - referenceNumber: string (required, 1..120 chars)
+//   - title: string (required, 3..300 chars)
+//   - authorityId: string (required, 1..120 chars)
+//   - authorityCode: string (required, 1..40 chars)
+//   - authorityName: string (required, 2..200 chars)
+//   - category: string (required, 2..60 chars)
+//   - stateCodes: list<string> (required, 1..40 items)
+//   - verificationStatus: string (required, enum: VERIFIED, PUBLISHED, ARCHIVED, WITHDRAWN)
+//   - revisionNumber: int (required, >= 1)
+//   - vacancyCount: int|null (optional, >= 0)
+//   - qualificationSummary: string|null (optional, <= 500 chars)
+//   - ageLimitSummary: string|null (optional, <= 200 chars)
+//   - categoryRelaxationsSummary: string|null (optional, <= 400 chars)
+//   - applicationFeeSummary: string|null (optional, <= 400 chars)
+//   - salarySummary: string|null (optional, <= 240 chars)
+//   - selectionProcedure: list<string> (optional, <= 20 items)
+//   - openingDateIso: string|null (optional, <= 40 chars)
+//   - closingDateIso: string|null (optional, <= 40 chars)
+//   - examDateIso: string|null (optional, <= 40 chars)
+//   - officialNotificationUrl: string|null (optional, https URL <= 600 chars)
+//   - officialApplicationUrl: string|null (optional, https URL <= 600 chars)
+//   - lastVerifiedAtIso: string|null (optional, <= 40 chars)
+//   - revisionNotes: string|null (optional, <= 500 chars)
+//   - isMachineTranslated: bool (optional)
+//   - updatedAt: timestamp (optional)
+//
+// Subcollection: recruitments/{recruitmentId}/document_specs/{specId}
+//   - Photo/Signature official pixel & KB specs (read: authenticated, write: admin only)
+//
+// Collection: news_notices/{noticeId}
+// Fields:
+//   - id: string (required, 1..120 chars)
+//   - type: string (required, enum of NoticeModuleType)
+//   - title: string (required, 3..300 chars)
+//   - summary: string (required, 1..600 chars)
+//   - authorityName: string (required, 1..200 chars)
+//   - stateCode: string (required, 2..10 chars)
+//   - sourceUrl: string (required, https URL <= 600 chars)
+//   - publishedAtIso: string (required, <= 40 chars)
+//   - retrievedAtIso: string (required, <= 40 chars)
+//   - verificationStatus: string (required, enum: VERIFIED, PUBLISHED, ARCHIVED, WITHDRAWN)
+//   - revisionNumber: int (required, >= 1)
+//   - relatedRecruitmentId: string|null (optional, <= 120 chars)
+//   - isMachineTranslated: bool (optional)
+//
+// Collection: exam_calendar_events/{eventId}
+// Fields:
+//   - id: string (required, 1..120 chars)
+//   - recruitmentId: string (required, 1..120 chars)
+//   - recruitmentTitle: string (required, 1..300 chars)
+//   - authorityCode: string (required, 1..40 chars)
+//   - authorityName: string (required, 1..200 chars)
+//   - eventType: string (required, 2..60 chars)
+//   - title: string (required, 2..300 chars)
+//   - startsAtIso: string (required, <= 40 chars)
+//   - endsAtIso: string|null (optional, <= 40 chars)
+//   - isCancelled: bool (required)
+//   - revisionNumber: int (required, >= 1)
+//   - officialUrl: string|null (optional, https URL <= 600 chars)
+//
+// Collection: live_radar/{docId} (public non-PII verified+discovered radar snapshot)
+//   - Read: authenticated users; Write: admin only
+//
+// Collection: authorities/{authorityCode}
+//   - Read: authenticated users; Write: admin only
+//
+// Collection: users/{userId}/preferences/{prefId}
+// Fields:
+//   - uid: string (required, immutable, must equal userId)
+//   - notificationsEnabled: bool (required)
+//   - preferredStates: list<string> (required, <= 40 items)
+//   - preferredAuthorities: list<string> (required, <= 80 items)
+//   - examInterests: list<string> (required, <= 30 items)
+//   - newsAlertsEnabled: bool (required)
+//   - resultAlertsEnabled: bool (required)
+//   - deadlineAlertsEnabled: bool (required)
+//   - updatedAt: timestamp (required)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Admin status MUST come from server-minted custom claims, never user-editable fields
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    function uidUnchanged(userId) {
+      return request.resource.data.uid == userId &&
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidHttpsUrl(val) {
+      return val is string && val.size() <= 600 && val.matches('^https://.*');
+    }
+
+    function isValidOptionalHttpsUrl(data, field) {
+      return !(field in data) || data[field] == null || isValidHttpsUrl(data[field]);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isPublicVerifiedStatus(status) {
+      return status in ['VERIFIED', 'PUBLISHED'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidRecruitment(data) {
+      return hasRequiredFields([
+          'id', 'referenceNumber', 'title', 'authorityId', 'authorityCode',
+          'authorityName', 'category', 'stateCodes', 'verificationStatus', 'revisionNumber'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'referenceNumber', 'title', 'authorityId', 'authorityCode',
+          'authorityName', 'category', 'stateCodes', 'vacancyCount',
+          'qualificationSummary', 'ageLimitSummary', 'categoryRelaxationsSummary',
+          'applicationFeeSummary', 'salarySummary', 'selectionProcedure',
+          'openingDateIso', 'closingDateIso', 'examDateIso',
+          'officialNotificationUrl', 'officialApplicationUrl',
+          'verificationStatus', 'lastVerifiedAtIso', 'revisionNumber',
+          'revisionNotes', 'isMachineTranslated', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 120) &&
+        validStringLength(data.referenceNumber, 1, 120) &&
+        validStringLength(data.title, 3, 300) &&
+        validStringLength(data.authorityId, 1, 120) &&
+        validStringLength(data.authorityCode, 1, 40) &&
+        validStringLength(data.authorityName, 2, 200) &&
+        validStringLength(data.category, 2, 60) &&
+        isValidStringList(data.stateCodes, 40) &&
+        data.verificationStatus in ['VERIFIED', 'PUBLISHED', 'ARCHIVED', 'WITHDRAWN'] &&
+        data.revisionNumber is int && data.revisionNumber >= 1 &&
+        isValidOptionalHttpsUrl(data, 'officialNotificationUrl') &&
+        isValidOptionalHttpsUrl(data, 'officialApplicationUrl') &&
+        isValidOptionalString(data, 'qualificationSummary', 500) &&
+        isValidOptionalString(data, 'ageLimitSummary', 200) &&
+        isValidOptionalString(data, 'categoryRelaxationsSummary', 400) &&
+        isValidOptionalString(data, 'applicationFeeSummary', 400) &&
+        isValidOptionalString(data, 'salarySummary', 240) &&
+        isValidOptionalString(data, 'revisionNotes', 500);
+    }
+
+    function isValidNewsNotice(data) {
+      return hasRequiredFields([
+          'id', 'type', 'title', 'summary', 'authorityName', 'stateCode',
+          'sourceUrl', 'publishedAtIso', 'retrievedAtIso',
+          'verificationStatus', 'revisionNumber'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'type', 'title', 'summary', 'authorityName', 'stateCode',
+          'sourceUrl', 'publishedAtIso', 'retrievedAtIso',
+          'verificationStatus', 'revisionNumber', 'relatedRecruitmentId',
+          'isMachineTranslated', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 120) &&
+        validStringLength(data.type, 2, 40) &&
+        validStringLength(data.title, 3, 300) &&
+        validStringLength(data.summary, 1, 600) &&
+        validStringLength(data.authorityName, 1, 200) &&
+        validStringLength(data.stateCode, 2, 10) &&
+        isValidHttpsUrl(data.sourceUrl) &&
+        validStringLength(data.publishedAtIso, 10, 40) &&
+        validStringLength(data.retrievedAtIso, 10, 40) &&
+        data.verificationStatus in ['VERIFIED', 'PUBLISHED', 'ARCHIVED', 'WITHDRAWN'] &&
+        data.revisionNumber is int && data.revisionNumber >= 1 &&
+        isValidOptionalString(data, 'relatedRecruitmentId', 120);
+    }
+
+    function isValidCalendarEvent(data) {
+      return hasRequiredFields([
+          'id', 'recruitmentId', 'recruitmentTitle', 'authorityCode',
+          'authorityName', 'eventType', 'title', 'startsAtIso',
+          'isCancelled', 'revisionNumber'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'recruitmentId', 'recruitmentTitle', 'authorityCode',
+          'authorityName', 'eventType', 'title', 'startsAtIso', 'endsAtIso',
+          'isCancelled', 'revisionNumber', 'officialUrl', 'updatedAt'
+        ]) &&
+        validStringLength(data.id, 1, 120) &&
+        validStringLength(data.recruitmentId, 1, 120) &&
+        validStringLength(data.recruitmentTitle, 1, 300) &&
+        validStringLength(data.authorityCode, 1, 40) &&
+        validStringLength(data.authorityName, 1, 200) &&
+        validStringLength(data.eventType, 2, 60) &&
+        validStringLength(data.title, 2, 300) &&
+        validStringLength(data.startsAtIso, 10, 40) &&
+        data.isCancelled is bool &&
+        data.revisionNumber is int && data.revisionNumber >= 1 &&
+        isValidOptionalString(data, 'endsAtIso', 40) &&
+        isValidOptionalHttpsUrl(data, 'officialUrl');
+    }
+
+    function isValidUserPreferences(data) {
+      return hasRequiredFields([
+          'uid', 'notificationsEnabled', 'preferredStates',
+          'preferredAuthorities', 'examInterests',
+          'newsAlertsEnabled', 'resultAlertsEnabled',
+          'deadlineAlertsEnabled', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'uid', 'notificationsEnabled', 'preferredStates',
+          'preferredAuthorities', 'examInterests',
+          'newsAlertsEnabled', 'resultAlertsEnabled',
+          'deadlineAlertsEnabled', 'updatedAt'
+        ]) &&
+        validStringLength(data.uid, 1, 128) &&
+        data.notificationsEnabled is bool &&
+        isValidStringList(data.preferredStates, 40) &&
+        isValidStringList(data.preferredAuthorities, 80) &&
+        isValidStringList(data.examInterests, 30) &&
+        data.newsAlertsEnabled is bool &&
+        data.resultAlertsEnabled is bool &&
+        data.deadlineAlertsEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Public Verified Government Content (Authenticated Read, Admin Write)
+    // Note: Android client signs in silently via Firebase Anonymous Auth
+    // so students browse without creating an account while blocking
+    // unauthenticated scraping.
+    // ===============================================================
+
+    match /recruitments/{recruitmentId} {
+      allow read: if isAuthenticated() && isPublicVerifiedStatus(resource.data.verificationStatus);
+      allow create, update: if isAdmin() && isValidRecruitment(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /document_specs/{specId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
+      }
+    }
+
+    match /news_notices/{noticeId} {
+      allow read: if isAuthenticated() && isPublicVerifiedStatus(resource.data.verificationStatus);
+      allow create, update: if isAdmin() && isValidNewsNotice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /exam_calendar_events/{eventId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidCalendarEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /live_radar/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /authorities/{authorityCode} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // User-Owned Private Notification Preferences (No PII Exposed)
+    // ===============================================================
+
+    match /users/{userId}/preferences/{prefId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged(userId) &&
+        isValidUserPreferences(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserPreferences(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

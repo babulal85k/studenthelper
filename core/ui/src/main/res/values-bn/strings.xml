@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">এক্সামসাথী</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_jobs">চাকরি</string>
+    <string name="nav_camera">ক্যামেরা</string>
+    <string name="nav_tools">টুলস</string>
+    <string name="nav_news">সংবাদ</string>
+    <string name="nav_profile">প্রোফাইল</string>
+    <string name="onboarding_choose_language">আপনার ভাষা নির্বাচন করুন</string>
+    <string name="onboarding_choose_state">পছন্দের রাজ্য / অঞ্চল নির্বাচন করুন</string>
+    <string name="onboarding_continue">এগিয়ে যান</string>
+    <string name="onboarding_skip">এখন এড়িয়ে যান</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- Never back up or transfer Keystore-encrypted vault files or local Room database across devices -->
+    <cloud-backup>
+        <exclude domain="file" path="encrypted_vault/" />
+        <exclude domain="database" path="examsaathi_local.db" />
+        <exclude domain="database" path="examsaathi_local.db-wal" />
+        <exclude domain="database" path="examsaathi_local.db-shm" />
+        <exclude domain="file" path="datastore/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="encrypted_vault/" />
+        <exclude domain="database" path="examsaathi_local.db" />
+        <exclude domain="database" path="examsaathi_local.db-wal" />
+        <exclude domain="database" path="examsaathi_local.db-shm" />
+        <exclude domain="file" path="datastore/" />
+    </device-transfer>
+</data-extraction-rules>

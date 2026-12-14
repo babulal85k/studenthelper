@@ -1,0 +1,37 @@
+<resources>
+    <string name="brand_name">StudentHelper</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_news">News</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="onboarding_title">Your Exam &amp; Recruitment Companion</string>
+    <string name="onboarding_subtitle">Discover verified Central &amp; State government jobs, check eligibility, and prepare photos, signatures, and PDFs offline—no account needed to get started.</string>
+    <string name="onboarding_choose_language">Choose Your Language</string>
+    <string name="onboarding_choose_state">Select Preferred State / Region</string>
+    <string name="onboarding_privacy_note">Your personal certificates stay encrypted on your device. Zero automatic cloud uploads.</string>
+    <string name="onboarding_continue">Continue to StudentHelper</string>
+    <string name="onboarding_skip">Skip for now</string>
+
+    <string name="home_search_hint">Search SSC, UPSC, RRB, State PSC, or vacancies…</string>
+    <string name="home_quick_tools">Document &amp; Photo Tools (Offline)</string>
+    <string name="home_photo_studio">Photo &amp; Signature</string>
+    <string name="home_photo_studio_sub">Resize, compress &amp; clean</string>
+    <string name="home_pdf_tools">PDF &amp; Scanner</string>
+    <string name="home_pdf_tools_sub">Scan, merge, split &amp; OCR</string>
+    <string name="home_ask_ai">Ask StudentHelper AI</string>
+    <string name="home_ask_ai_sub">Official notice guidance</string>
+    <string name="home_important_announcements">Important Announcements</string>
+    <string name="home_latest_vacancies">Latest Vacancies</string>
+    <string name="home_closing_soon">Closing Soon</string>
+    <string name="home_admit_cards">Admit Cards</string>
+    <string name="home_results">Results</string>
+    <string name="home_exam_calendar">Exam Calendar</string>
+    <string name="home_current_affairs">Current Affairs</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_no_verified_records_title">No verified updates cached yet</string>
+    <string name="home_no_verified_records_sub">Connect to sync verified government notices, or use Photo Studio and PDF tools offline anytime.</string>
+    <string name="action_retry">Refresh</string>
+</resources>

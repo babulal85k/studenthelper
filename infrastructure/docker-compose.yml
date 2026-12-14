@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: examsaathi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-examsaathi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-examsaathi_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-examsaathi}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-examsaathi}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  typesense:
+    image: typesense/typesense:27.1
+    container_name: examsaathi-typesense
+    restart: unless-stopped
+    command: --data-dir /data --api-key=${TYPESENSE_API_KEY:-examsaathi_dev_typesense_key} --enable-cors
+    ports:
+      - "8108:8108"
+    volumes:
+      - typesense_data:/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: examsaathi-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  postgres_data:
+  typesense_data:
+  redis_data:

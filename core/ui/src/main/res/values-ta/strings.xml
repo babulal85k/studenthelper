@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">எக்ஸாம்சாத்தி</string>
+    <string name="nav_home">முகப்பு</string>
+    <string name="nav_jobs">வேலைகள்</string>
+    <string name="nav_camera">கேமரா</string>
+    <string name="nav_tools">கருவிகள்</string>
+    <string name="nav_news">செய்திகள்</string>
+    <string name="nav_profile">சுயவிவரம்</string>
+    <string name="onboarding_choose_language">உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="onboarding_choose_state">மாநிலம் / பகுதியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="onboarding_continue">தொடரவும்</string>
+    <string name="onboarding_skip">இப்போது தவிர்</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">ଏଗଜାମସାଥୀ</string>
+    <string name="nav_home">ହୋମ୍</string>
+    <string name="nav_jobs">ନିଯୁକ୍ତି</string>
+    <string name="nav_camera">କ୍ୟାମେରା</string>
+    <string name="nav_tools">ଟୁଲ୍ସ</string>
+    <string name="nav_news">ସମ୍ବାଦ</string>
+    <string name="nav_profile">ପ୍ରୋଫାଇଲ୍</string>
+    <string name="onboarding_choose_language">ଆପଣଙ୍କ ଭାଷା ବାଛନ୍ତୁ</string>
+    <string name="onboarding_choose_state">ରାଜ୍ୟ / ଅଞ୍ଚଳ ବାଛନ୍ତୁ</string>
+    <string name="onboarding_continue">ଆଗକୁ ବଢ଼ନ୍ତୁ</string>
+    <string name="onboarding_skip">ଏବେ ଛାଡ଼ନ୍ତୁ</string>
+</resources>

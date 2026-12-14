@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">एक्झामसाथी</string>
+    <string name="nav_home">मुख्यपृष्ठ</string>
+    <string name="nav_jobs">भरती</string>
+    <string name="nav_camera">कॅमेरा</string>
+    <string name="nav_tools">साधने</string>
+    <string name="nav_news">बातम्या</string>
+    <string name="nav_profile">प्रोफाइल</string>
+    <string name="onboarding_choose_language">तुमची भाषा निवडा</string>
+    <string name="onboarding_choose_state">राज्य किंवा प्रदेश निवडा</string>
+    <string name="onboarding_continue">पुढे जा</string>
+    <string name="onboarding_skip">आता वगळा</string>
+</resources>

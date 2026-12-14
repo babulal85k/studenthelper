@@ -1,0 +1,38 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "recruitments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "verificationStatus", "order": "ASCENDING" },
+        { "fieldPath": "closingDateIso", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "news_notices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "verificationStatus", "order": "ASCENDING" },
+        { "fieldPath": "publishedAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "news_notices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "verificationStatus", "order": "ASCENDING" },
+        { "fieldPath": "type", "order": "ASCENDING" },
+        { "fieldPath": "publishedAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "exam_calendar_events",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isCancelled", "order": "ASCENDING" },
+        { "fieldPath": "startsAtIso", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

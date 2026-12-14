@@ -1,0 +1,13 @@
+<resources>
+    <string name="brand_name">ఎగ్జామ్‌సాథీ</string>
+    <string name="nav_home">హోమ్</string>
+    <string name="nav_jobs">ఉద్యోగాలు</string>
+    <string name="nav_camera">కెమెరా</string>
+    <string name="nav_tools">టూల్స్</string>
+    <string name="nav_news">వార్తలు</string>
+    <string name="nav_profile">ప్రొఫైల్</string>
+    <string name="onboarding_choose_language">మీ భాషను ఎంచుకోండి</string>
+    <string name="onboarding_choose_state">రాష్ట్రం / ప్రాంతాన్ని ఎంచుకోండి</string>
+    <string name="onboarding_continue">కొనసాగండి</string>
+    <string name="onboarding_skip">ఇప్పుడే దాటవేయండి</string>
+</resources>

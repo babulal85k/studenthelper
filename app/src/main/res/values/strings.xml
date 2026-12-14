@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">StudentHelper</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_news">News</string>
+    <string name="nav_profile">Profile</string>
+</resources>

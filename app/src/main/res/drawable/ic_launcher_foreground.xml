@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft Grounded Drop Shadow Under Shield -->
+    <path
+        android:fillColor="#2A051B52"
+        android:pathData="M37,53.5 C37,51.8 38.3,50.5 40,50.5 L71,50.5 C72.7,50.5 74,51.8 74,53.5 L74,65.5 C74,74.2 66.3,80.4 56.7,83.4 C55.9,83.65 55.1,83.65 54.3,83.4 C44.7,80.4 37,74.2 37,65.5 Z" />
+
+    <!-- Soft Shadow Under Mortarboard -->
+    <path
+        android:fillColor="#24051B52"
+        android:pathData="M55.5,27 L81.5,37 L55.5,47 L29.5,37 Z" />
+
+    <!-- Graduation Cap Tassel Cord & Bead (Luminous Sky Cyan Accent) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M76.5,36.4 L76.5,48.2"
+        android:strokeColor="#FF7DD3FC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+    <path
+        android:fillColor="#FF7DD3FC"
+        android:pathData="M76.5,50.4 m-2.4,0 a2.4,2.4 0,1 1,4.8 0 a2.4,2.4 0,1 1,-4.8 0" />
+
+    <!-- Cap Crown Collar -->
+    <path
+        android:fillColor="#FFDCE7FF"
+        android:pathData="M41.5,40.8 L41.5,45.2 C41.5,46.4 47.1,47.6 54,47.6 C60.9,47.6 66.5,46.4 66.5,45.2 L66.5,40.8 L54,45.6 Z" />
+
+    <!-- Graduation Cap Mortarboard Diamond -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,25 L80,35 L54,45 L28,35 Z" />
+
+    <!-- Verified Student Document Shield -->
+    <path android:pathData="M35.5,51.5 C35.5,49.8 36.8,48.5 38.5,48.5 L69.5,48.5 C71.2,48.5 72.5,49.8 72.5,51.5 L72.5,63.5 C72.5,72.2 64.8,78.4 55.2,81.4 C54.4,81.65 53.6,81.65 52.8,81.4 C43.2,78.4 35.5,72.2 35.5,63.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="82"
+                android:startX="54"
+                android:startY="48"
+                android:type="linear">
+                <item
+                    android:color="#FFFFFFFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFEBF3FF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bold Verified Checkmark Inside Shield -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45.2,63.2 L51.5,69.5 L63.5,57.5"
+        android:strokeColor="#FF155EEF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.4" />
+</vector>

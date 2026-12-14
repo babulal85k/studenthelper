@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude Keystore-encrypted vault files and local Room database from Auto Backup -->
+    <exclude domain="file" path="encrypted_vault/" />
+    <exclude domain="database" path="examsaathi_local.db" />
+    <exclude domain="database" path="examsaathi_local.db-wal" />
+    <exclude domain="database" path="examsaathi_local.db-shm" />
+    <exclude domain="file" path="datastore/" />
+</full-backup-content>

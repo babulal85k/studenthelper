@@ -1,0 +1,37 @@
+<resources>
+    <string name="brand_name">एग्ज़ामसाथी</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_jobs">नौकरियां</string>
+    <string name="nav_camera">कैमरा</string>
+    <string name="nav_tools">टूल्स</string>
+    <string name="nav_news">समाचार</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+
+    <string name="onboarding_title">आपका परीक्षा और भर्ती साथी</string>
+    <string name="onboarding_subtitle">सत्यापित केंद्र व राज्य सरकारी भर्तियां खोजें, पात्रता जांचें, और फ़ोटो, हस्ताक्षर व PDF ऑफ़लाइन तैयार करें—शुरुआत के लिए खाते की आवश्यकता नहीं है।</string>
+    <string name="onboarding_choose_language">अपनी भाषा चुनें</string>
+    <string name="onboarding_choose_state">पसंदीदा राज्य / क्षेत्र चुनें</string>
+    <string name="onboarding_privacy_note">आपके दस्तावेज़ आपके डिवाइस पर एन्क्रिप्टेड रहते हैं। कोई स्वचालित क्लाउड अपलोड नहीं होता।</string>
+    <string name="onboarding_continue">एग्ज़ामसाथी में आगे बढ़ें</string>
+    <string name="onboarding_skip">अभी छोड़ें</string>
+
+    <string name="home_search_hint">SSC, UPSC, RRB, राज्य PSC या भर्ती खोजें…</string>
+    <string name="home_quick_tools">दस्तावेज़ और फ़ोटो टूल्स (ऑफ़लाइन)</string>
+    <string name="home_photo_studio">फ़ोटो व हस्ताक्षर</string>
+    <string name="home_photo_studio_sub">रीसाइज़, कंप्रेस और साफ़ करें</string>
+    <string name="home_pdf_tools">PDF और स्कैनर</string>
+    <string name="home_pdf_tools_sub">स्कैन, मर्ज, स्प्लिट और OCR</string>
+    <string name="home_ask_ai">एग्ज़ामसाथी AI से पूछें</string>
+    <string name="home_ask_ai_sub">आधिकारिक सूचना मार्गदर्शन</string>
+    <string name="home_important_announcements">महत्वपूर्ण घोषणाएं</string>
+    <string name="home_latest_vacancies">नवीनतम भर्तियां</string>
+    <string name="home_closing_soon">अंतिम तिथि निकट</string>
+    <string name="home_admit_cards">एडमिट कार्ड</string>
+    <string name="home_results">परिणाम</string>
+    <string name="home_exam_calendar">परीक्षा कैलेंडर</string>
+    <string name="home_current_affairs">करंट अफेयर्स</string>
+    <string name="home_view_all">सभी देखें</string>
+    <string name="home_no_verified_records_title">अभी कोई सत्यापित अपडेट कैश नहीं है</string>
+    <string name="home_no_verified_records_sub">सत्यापित सरकारी सूचनाएं सिंक करने के लिए इंटरनेट से जुड़ें, या ऑफ़लाइन फ़ोटो व PDF टूल्स का उपयोग करें।</string>
+    <string name="action_retry">रिफ़्रेश करें</string>
+</resources>
