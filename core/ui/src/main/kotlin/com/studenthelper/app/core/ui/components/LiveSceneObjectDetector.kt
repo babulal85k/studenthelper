@@ -1,10 +1,15 @@
 package com.studenthelper.app.core.ui.components
 
+import android.content.Context
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
 import androidx.compose.ui.geometry.Rect
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
@@ -12,6 +17,7 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.label.ImageLabel
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -88,7 +94,8 @@ object LiveSceneFusionEngine {
         rawObjects: List<DetectedCameraObject>,
         faceBoxes: List<NormalizedFaceBox>,
         uprightWidth: Int,
-        uprightHeight: Int
+        uprightHeight: Int,
+        isModelDownloading: Boolean = false
     ): LiveSceneDetection {
         val sortedLabels = labels
             .filter { it.name.isNotBlank() && it.confidence >= 0.48f }
@@ -204,6 +211,10 @@ object LiveSceneFusionEngine {
                 category = LiveSceneCategory.OBJECT
                 headline = "Seeing: ${mergedBoxes.first().label}"
             }
+            isModelDownloading -> {
+                category = LiveSceneCategory.SCANNING
+                headline = "Preparing on-device AI model…"
+            }
             else -> {
                 category = LiveSceneCategory.SCANNING
                 headline = "Point camera at document, person, or object"
@@ -275,11 +286,16 @@ object LiveSceneFusionEngine {
  * Face Detection (exact portrait boxes), and fast Y-plane salient subject localization in parallel
  * on live CameraX frames without bundling large native ML binaries in the APK.
  */
-class LiveSceneMlRunner {
+class LiveSceneMlRunner(
+    private val appContext: Context? = null
+) {
+
+    private val moduleInstallRequested = AtomicBoolean(false)
+    private val loggedErrorOnce = AtomicBoolean(false)
 
     private val imageLabeler by lazy {
         val options = ImageLabelerOptions.Builder()
-            .setConfidenceThreshold(0.50f)
+            .setConfidenceThreshold(0.48f)
             .build()
         ImageLabeling.getClient(options)
     }
@@ -290,6 +306,28 @@ class LiveSceneMlRunner {
             .setMinFaceSize(0.10f)
             .build()
         FaceDetection.getClient(options)
+    }
+
+    private fun ensureOptionalModulesRequested() {
+        val ctx = appContext ?: return
+        if (!moduleInstallRequested.compareAndSet(false, true)) return
+        runCatching {
+            val request = ModuleInstallRequest.newBuilder()
+                .addApi(imageLabeler)
+                .addApi(faceDetector)
+                .build()
+            ModuleInstall.getClient(ctx).installModules(request)
+                .addOnFailureListener { err ->
+                    Log.w(TAG, "Optional ML Kit module install request failed: ${err.message}")
+                }
+        }.onFailure { err ->
+            Log.w(TAG, "Unable to request ML Kit module install: ${err.message}")
+        }
+    }
+
+    private fun isModuleUnavailable(error: Throwable?): Boolean {
+        val mlKitErr = error as? MlKitException ?: return false
+        return mlKitErr.errorCode == MlKitException.UNAVAILABLE
     }
 
     @OptIn(ExperimentalGetImage::class)
@@ -320,6 +358,15 @@ class LiveSceneMlRunner {
 
             Tasks.whenAllComplete(labelTask, faceTask).addOnCompleteListener {
                 try {
+                    val labelUnavailable = !labelTask.isSuccessful && isModuleUnavailable(labelTask.exception)
+                    val faceUnavailable = !faceTask.isSuccessful && isModuleUnavailable(faceTask.exception)
+                    if (labelUnavailable || faceUnavailable) {
+                        ensureOptionalModulesRequested()
+                    }
+                    if (!labelTask.isSuccessful && loggedErrorOnce.compareAndSet(false, true)) {
+                        Log.w(TAG, "Image labeling frame failed", labelTask.exception)
+                    }
+
                     val labels: List<IdentifiedObjectLabel> = if (labelTask.isSuccessful) {
                         labelTask.result.orEmpty().map { lbl: ImageLabel ->
                             IdentifiedObjectLabel(name = lbl.text, confidence = lbl.confidence)
@@ -352,7 +399,8 @@ class LiveSceneMlRunner {
                         rawObjects = rawObjects,
                         faceBoxes = faces,
                         uprightWidth = uprightW,
-                        uprightHeight = uprightH
+                        uprightHeight = uprightH,
+                        isModelDownloading = (labelUnavailable || faceUnavailable) && labels.isEmpty() && faces.isEmpty()
                     )
                     onResult(fused)
                 } finally {
@@ -360,7 +408,18 @@ class LiveSceneMlRunner {
                     onFinished()
                 }
             }
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            if (loggedErrorOnce.compareAndSet(false, true)) {
+                Log.w(TAG, "Live ML Kit scene detection failed", err)
+            }
+            val fallback = LiveSceneFusionEngine.fuse(
+                labels = emptyList(),
+                rawObjects = listOfNotNull(salientObjectBox),
+                faceBoxes = emptyList(),
+                uprightWidth = uprightW,
+                uprightHeight = uprightH
+            )
+            onResult(fallback)
             image.close()
             onFinished()
         }
@@ -461,5 +520,9 @@ class LiveSceneMlRunner {
     fun close() {
         runCatching { imageLabeler.close() }
         runCatching { faceDetector.close() }
+    }
+
+    private companion object {
+        const val TAG = "LiveSceneMlRunner"
     }
 }

@@ -113,4 +113,19 @@ class LiveSceneObjectDetectorTest {
         assertThat(frontRect.left).isWithin(0.1f).of(700f)
         assertThat(frontRect.right).isWithin(0.1f).of(900f)
     }
+
+    @Test
+    fun fuseReportsPreparingModelWhileUnbundledModuleDownloads() {
+        val result = LiveSceneFusionEngine.fuse(
+            labels = emptyList(),
+            rawObjects = emptyList(),
+            faceBoxes = emptyList(),
+            uprightWidth = 480,
+            uprightHeight = 640,
+            isModelDownloading = true
+        )
+
+        assertThat(result.category).isEqualTo(LiveSceneCategory.SCANNING)
+        assertThat(result.headline).contains("Preparing on-device AI model")
+    }
 }

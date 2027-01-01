@@ -63,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -386,11 +387,14 @@ fun SmartCameraView(
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
+    var topOverlayHeightPx by remember { mutableIntStateOf(0) }
+    var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var focusIndicatorOffset by remember { mutableStateOf<Offset?>(null) }
     var lastAutoFocusMs by remember { mutableLongStateOf(0L) }
 
     val analyzer = remember {
         LiveCameraQualityAnalyzer(
+            context = context.applicationContext,
             isFrontCameraProvider = { useFrontCamera },
             minIntervalMs = 180L,
             minMlIntervalMs = 360L,
@@ -647,10 +651,13 @@ fun SmartCameraView(
                 // Floating object label badges anchored to each live bounding box
                 val density = LocalDensity.current
                 val labelHeightPx = with(density) { 26.dp.toPx() }
+                val safeMinY = (topOverlayHeightPx + 8).coerceAtLeast(8)
+                val safeMaxY = (previewSize.height - bottomOverlayHeightPx - labelHeightPx.roundToInt() - 8)
+                    .coerceAtLeast(safeMinY)
                 mappedObjectRects.forEach { (obj, rect) ->
                     val tagColor = if (obj.isPersonFace) Color(0xDD15803D) else Color(0xDD0369A1)
                     val tagX = rect.left.roundToInt().coerceIn(8, (previewSize.width - 140).coerceAtLeast(8))
-                    val tagY = (rect.top - labelHeightPx).roundToInt().coerceIn(8, (previewSize.height - 60).coerceAtLeast(8))
+                    val tagY = (rect.top - labelHeightPx).roundToInt().coerceIn(safeMinY, safeMaxY)
                     Surface(
                         modifier = Modifier.offset { IntOffset(tagX, tagY) },
                         shape = RoundedCornerShape(6.dp),
@@ -671,6 +678,7 @@ fun SmartCameraView(
             val topModifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
+                .onSizeChanged { topOverlayHeightPx = it.height }
                 .background(Color(0x66000000))
                 .let { if (applySystemBarsPadding) it.statusBarsPadding() else it }
                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -757,6 +765,7 @@ fun SmartCameraView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
+                    .onSizeChanged { bottomOverlayHeightPx = it.height }
             ) {
                 LiveSceneIdentificationBar(
                     sceneDetection = sceneDetection,

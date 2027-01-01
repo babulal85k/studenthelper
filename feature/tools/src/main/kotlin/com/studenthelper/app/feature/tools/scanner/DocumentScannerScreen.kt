@@ -82,9 +82,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -796,13 +798,23 @@ private fun CameraXPreviewWithQuadOverlay(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply {
+            // Use TextureView (COMPATIBLE) so CameraX preview respects Compose clipping inside verticalScroll
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+    val currentOnQuadFrame by rememberUpdatedState(onQuadFrame)
+    val currentOnImageCaptureReady by rememberUpdatedState(onImageCaptureReady)
 
     var qualityState by remember { mutableStateOf(CameraQualityState()) }
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var torchEnabled by remember { mutableStateOf(false) }
     var hasFlashUnit by remember { mutableStateOf(false) }
     var isAssistingFocus by remember { mutableStateOf(false) }
@@ -849,66 +861,86 @@ private fun CameraXPreviewWithQuadOverlay(
     }
 
     DisposableEffect(Unit) {
-        onDispose { analyzerExecutor.shutdown() }
+        onDispose {
+            runCatching { cameraProviderRef?.unbindAll() }
+            analyzerExecutor.shutdown()
+        }
     }
 
     LaunchedEffect(lifecycleOwner) {
         val qualityEngine = CameraFrameQualityEngine()
-        val edgeAnalyzer = DocumentEdgeAnalyzer(onQuadFrame)
+        val edgeAnalyzer = DocumentEdgeAnalyzer { quad, isStable ->
+            mainHandler.post { currentOnQuadFrame(quad, isStable) }
+        }
         var lastQualityMs = 0L
 
-        val cameraProvider = ProcessCameraProvider.getInstance(context).get()
-        val preview = CameraPreviewUseCase.Builder().build().also {
-            it.surfaceProvider = previewView.surfaceProvider
-        }
-        val imageCapture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-            .build()
-        val analysis = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .also {
-                it.setAnalyzer(analyzerExecutor) { image ->
-                    try {
-                        val now = System.currentTimeMillis()
-                        if (now - lastQualityMs >= 180L) {
-                            lastQualityMs = now
-                            val plane = image.planes.firstOrNull()
-                            if (plane != null) {
-                                val buffer = plane.buffer
-                                val rowStride = plane.rowStride
-                                val pixelStride = plane.pixelStride
-                                val limit = buffer.limit()
-                                val q = qualityEngine.analyzeLumaGrid(
-                                    width = image.width,
-                                    height = image.height,
-                                    rotationDegrees = image.imageInfo.rotationDegrees,
-                                    isFrontCamera = false
-                                ) { x, y ->
-                                    val offset = y * rowStride + x * pixelStride
-                                    if (offset in 0 until limit) buffer.get(offset).toInt() and 0xFF else 0
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener(
+            {
+                runCatching {
+                    val cameraProvider = providerFuture.get()
+                    cameraProviderRef = cameraProvider
+                    val preview = CameraPreviewUseCase.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    val imageCapture = ImageCapture.Builder()
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .build()
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also {
+                            it.setAnalyzer(analyzerExecutor) { image ->
+                                try {
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastQualityMs >= 180L) {
+                                        lastQualityMs = now
+                                        val plane = image.planes.firstOrNull()
+                                        if (plane != null) {
+                                            val buffer = plane.buffer
+                                            val rowStride = plane.rowStride
+                                            val pixelStride = plane.pixelStride
+                                            val limit = buffer.limit()
+                                            val q = qualityEngine.analyzeLumaGrid(
+                                                width = image.width,
+                                                height = image.height,
+                                                rotationDegrees = image.imageInfo.rotationDegrees,
+                                                isFrontCamera = false
+                                            ) { x, y ->
+                                                val offset = y * rowStride + x * pixelStride
+                                                if (offset in 0 until limit) buffer.get(offset).toInt() and 0xFF else 0
+                                            }
+                                            mainHandler.post { qualityState = q }
+                                        }
+                                    }
+                                } catch (_: Throwable) {
+                                    // Keep edge analyzer resilient
                                 }
-                                mainHandler.post { qualityState = q }
+                                edgeAnalyzer.analyze(image)
                             }
                         }
-                    } catch (_: Throwable) {
-                        // Keep edge analyzer resilient
-                    }
-                    edgeAnalyzer.analyze(image)
-                }
-            }
 
-        onImageCaptureReady(imageCapture)
-        cameraProvider.unbindAll()
-        val bound = cameraProvider.bindToLifecycle(
-            lifecycleOwner,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            preview,
-            imageCapture,
-            analysis
+                    currentOnImageCaptureReady(imageCapture)
+                    cameraProvider.unbindAll()
+                    val bound = cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        imageCapture,
+                        analysis
+                    )
+                    cameraRef = bound
+                    hasFlashUnit = bound.cameraInfo.hasFlashUnit()
+                }.onFailure { err ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(CoreUiR.string.camera_unavailable, err.localizedMessage ?: ""),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            ContextCompat.getMainExecutor(context)
         )
-        cameraRef = bound
-        hasFlashUnit = bound.cameraInfo.hasFlashUnit()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -937,6 +969,7 @@ private fun CameraXPreviewWithQuadOverlay(
 
         Box(
             modifier = modifier
+                .clip(MaterialTheme.shapes.small)
                 .onSizeChanged { previewSize = it }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->

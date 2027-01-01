@@ -1,5 +1,6 @@
 package com.studenthelper.app.core.ui.components
 
+import android.content.Context
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import java.util.concurrent.atomic.AtomicBoolean
@@ -247,6 +248,7 @@ class CameraFrameQualityEngine {
  * without blocking or leaking CameraX frames.
  */
 class LiveCameraQualityAnalyzer(
+    private val context: Context? = null,
     private val isFrontCameraProvider: () -> Boolean,
     private val minIntervalMs: Long = 180L,
     private val minMlIntervalMs: Long = 360L,
@@ -255,7 +257,7 @@ class LiveCameraQualityAnalyzer(
 ) : ImageAnalysis.Analyzer {
 
     private val engine = CameraFrameQualityEngine()
-    private val mlRunner = LiveSceneMlRunner()
+    private val mlRunner = LiveSceneMlRunner(context)
     private val isMlBusy = AtomicBoolean(false)
     private var lastAnalyzedMs = 0L
     private var lastMlMs = 0L
