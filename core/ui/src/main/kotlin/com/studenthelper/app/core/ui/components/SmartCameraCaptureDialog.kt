@@ -11,6 +11,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.animateColorAsState
@@ -386,6 +387,8 @@ fun SmartCameraView(
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var boundUseCases by remember { mutableStateOf<List<UseCase>>(emptyList()) }
+    var isDisposed by remember { mutableStateOf(false) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var topOverlayHeightPx by remember { mutableIntStateOf(0) }
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
@@ -482,7 +485,14 @@ fun SmartCameraView(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { cameraProviderRef?.unbindAll() }
+            isDisposed = true
+            // Unbind only this composable's own use cases so navigation transitions to another camera screen
+            // (e.g., Camera tab -> Document Scanner) do not unbind the incoming screen's newly bound camera.
+            val ownUseCases = boundUseCases
+            if (ownUseCases.isNotEmpty()) {
+                runCatching { cameraProviderRef?.unbind(*ownUseCases.toTypedArray()) }
+            }
+            boundUseCases = emptyList()
             analyzer.close()
             analyzerExecutor.shutdown()
         }
@@ -495,6 +505,7 @@ fun SmartCameraView(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener(
             {
+                if (isDisposed) return@addListener
                 runCatching {
                     val provider = providerFuture.get()
                     cameraProviderRef = provider
@@ -531,6 +542,7 @@ fun SmartCameraView(
                         imageCapture,
                         imageAnalysis
                     )
+                    boundUseCases = listOf(preview, imageCapture, imageAnalysis)
                     cameraRef = boundCamera
                     imageCaptureRef = imageCapture
                     hasFlashUnit = boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera

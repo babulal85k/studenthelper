@@ -20,6 +20,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview as CameraPreviewUseCase
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -119,9 +120,13 @@ import com.studenthelper.app.core.ui.components.CameraFrameQualityEngine
 import com.studenthelper.app.core.ui.components.CameraQualityHudOverlay
 import com.studenthelper.app.core.ui.components.CameraQualityState
 import com.studenthelper.app.core.ui.components.CropAspectOption
+import com.studenthelper.app.core.ui.components.CropPoint
 import com.studenthelper.app.core.ui.components.FileSizeTargetRow
 import com.studenthelper.app.core.ui.components.ImageCropDialog
+import com.studenthelper.app.core.ui.components.ImageCropGeometry
 import com.studenthelper.app.core.ui.components.ImageCropUtils
+import com.studenthelper.app.core.ui.components.drawCropCornerMagnifier
+import com.studenthelper.app.core.ui.i18n.findActivity
 import com.studenthelper.app.core.ui.theme.ExamSaathiColors
 import com.studenthelper.app.core.ui.theme.ExamSaathiTheme
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +158,7 @@ fun DocumentScannerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(initialImageUri) {
@@ -224,7 +229,7 @@ fun DocumentScannerRoute(
                         )
                     }.onSuccess { croppedFile ->
                         when (target) {
-                            is PendingScannerCrop.FromCamera -> viewModel.addCapturedFile(croppedFile, null)
+                            is PendingScannerCrop.FromCamera -> viewModel.addCapturedFile(croppedFile, DocumentQuad.FULL)
                             is PendingScannerCrop.FromPicker -> viewModel.importGalleryImages(listOf(Uri.fromFile(croppedFile)))
                         }
                     }.onFailure { err ->
@@ -278,13 +283,19 @@ fun DocumentScannerRoute(
                     .addOnSuccessListener { intentSender ->
                         mlkitScannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
                     }
-                    .addOnFailureListener {
+                    .addOnFailureListener { err ->
                         Toast.makeText(
                             context,
-                            "Smart scanner unavailable; use built-in CameraX mode.",
+                            err.localizedMessage ?: "Smart scanner unavailable; use built-in CameraX mode.",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
+            } else {
+                Toast.makeText(
+                    context,
+                    "Smart scanner unavailable; use built-in CameraX mode.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         },
         onSelectPage = viewModel::selectActivePage,
@@ -354,6 +365,12 @@ fun DocumentScannerScreen(
     var showCamera by remember { mutableStateOf(uiState.pages.isEmpty()) }
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
     var lastAutoCaptureMs by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(uiState.pages.size) {
+        if (uiState.pages.isNotEmpty()) {
+            showCamera = false
+        }
+    }
 
     fun triggerCapture(quadSnapshot: DocumentQuad?) {
         val capture = imageCaptureRef ?: return
@@ -511,6 +528,7 @@ fun DocumentScannerScreen(
 
                             Button(
                                 onClick = { triggerCapture(uiState.detectedQuad) },
+                                enabled = imageCaptureRef != null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Outlined.CameraAlt, contentDescription = null)
@@ -815,6 +833,8 @@ private fun CameraXPreviewWithQuadOverlay(
     var qualityState by remember { mutableStateOf(CameraQualityState()) }
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var boundUseCases by remember { mutableStateOf<List<UseCase>>(emptyList()) }
+    var isDisposed by remember { mutableStateOf(false) }
     var torchEnabled by remember { mutableStateOf(false) }
     var hasFlashUnit by remember { mutableStateOf(false) }
     var isAssistingFocus by remember { mutableStateOf(false) }
@@ -862,7 +882,12 @@ private fun CameraXPreviewWithQuadOverlay(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { cameraProviderRef?.unbindAll() }
+            isDisposed = true
+            val ownUseCases = boundUseCases
+            if (ownUseCases.isNotEmpty()) {
+                runCatching { cameraProviderRef?.unbind(*ownUseCases.toTypedArray()) }
+            }
+            boundUseCases = emptyList()
             analyzerExecutor.shutdown()
         }
     }
@@ -877,6 +902,7 @@ private fun CameraXPreviewWithQuadOverlay(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener(
             {
+                if (isDisposed) return@addListener
                 runCatching {
                     val cameraProvider = providerFuture.get()
                     cameraProviderRef = cameraProvider
@@ -929,6 +955,7 @@ private fun CameraXPreviewWithQuadOverlay(
                         imageCapture,
                         analysis
                     )
+                    boundUseCases = listOf(preview, imageCapture, analysis)
                     cameraRef = bound
                     hasFlashUnit = bound.cameraInfo.hasFlashUnit()
                 }.onFailure { err ->
@@ -1019,38 +1046,80 @@ private fun EditableCornerPagePreview(
     var workingQuad by remember(quad) { mutableStateOf(quad) }
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
     var activeHandleIndex by remember { mutableStateOf(-1) }
+    val activeFile = if (editingCorners) rawFile else processedFile
+    val loadedBitmap by produceState<ImageBitmap?>(
+        initialValue = null,
+        activeFile.absolutePath,
+        activeFile.lastModified()
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(activeFile.absolutePath, bounds)
+                var sample = 1
+                val maxDim = max(bounds.outWidth, bounds.outHeight)
+                while (maxDim / sample > 1200) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeFile(activeFile.absolutePath, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+
+    val imageRect = remember(canvasSize, loadedBitmap) {
+        val bmp = loadedBitmap
+        if (bmp != null && canvasSize.width > 0 && canvasSize.height > 0) {
+            ImageCropGeometry.fitImageRect(
+                containerWidth = canvasSize.width.toFloat(),
+                containerHeight = canvasSize.height.toFloat(),
+                imageWidth = bmp.width,
+                imageHeight = bmp.height
+            )
+        } else {
+            androidx.compose.ui.geometry.Rect(
+                0f,
+                0f,
+                max(1, canvasSize.width).toFloat(),
+                max(1, canvasSize.height).toFloat()
+            )
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
+                .height(280.dp)
                 .onSizeChanged { canvasSize = it }
         ) {
-            LocalFileThumbnail(
-                file = if (editingCorners) rawFile else processedFile,
-                modifier = Modifier.fillMaxSize()
-            )
+            loadedBitmap?.let { bmp ->
+                Image(
+                    bitmap = bmp,
+                    contentDescription = activeFile.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
             if (editingCorners) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
+                        .pointerInput(imageRect) {
                             detectDragGestures(
                                 onDragStart = { start ->
-                                    val w = max(1, canvasSize.width).toFloat()
-                                    val h = max(1, canvasSize.height).toFloat()
+                                    if (imageRect.width <= 0f || imageRect.height <= 0f) return@detectDragGestures
                                     val corners = workingQuad.asList()
                                     activeHandleIndex = corners.indices.minByOrNull { idx ->
-                                        hypot(corners[idx].x * w - start.x, corners[idx].y * h - start.y)
+                                        val cx = imageRect.left + corners[idx].x * imageRect.width
+                                        val cy = imageRect.top + corners[idx].y * imageRect.height
+                                        hypot(cx - start.x, cy - start.y)
                                     } ?: -1
                                 },
                                 onDrag = { change, dragAmount ->
+                                    if (activeHandleIndex !in 0..3) return@detectDragGestures
+                                    if (imageRect.width <= 0f || imageRect.height <= 0f) return@detectDragGestures
                                     change.consume()
-                                    val w = max(1, canvasSize.width).toFloat()
-                                    val h = max(1, canvasSize.height).toFloat()
-                                    val dx = dragAmount.x / w
-                                    val dy = dragAmount.y / h
+                                    val dx = dragAmount.x / imageRect.width
+                                    val dy = dragAmount.y / imageRect.height
                                     workingQuad = when (activeHandleIndex) {
                                         0 -> workingQuad.copy(
                                             topLeft = NormalizedPoint(workingQuad.topLeft.x + dx, workingQuad.topLeft.y + dy).clamped()
@@ -1067,11 +1136,17 @@ private fun EditableCornerPagePreview(
                                         else -> workingQuad
                                     }
                                 },
-                                onDragEnd = { activeHandleIndex = -1 }
+                                onDragEnd = { activeHandleIndex = -1 },
+                                onDragCancel = { activeHandleIndex = -1 }
                             )
                         }
                 ) {
-                    val pts = workingQuad.asList().map { Offset(it.x * size.width, it.y * size.height) }
+                    val pts = workingQuad.asList().map {
+                        Offset(
+                            imageRect.left + it.x * imageRect.width,
+                            imageRect.top + it.y * imageRect.height
+                        )
+                    }
                     val path = Path().apply {
                         moveTo(pts[0].x, pts[0].y)
                         lineTo(pts[1].x, pts[1].y)
@@ -1083,6 +1158,26 @@ private fun EditableCornerPagePreview(
                     pts.forEach { pt ->
                         drawCircle(color = Color.White, radius = 16f, center = pt)
                         drawCircle(color = Color(0xFF155EEF), radius = 12f, center = pt)
+                    }
+
+                    val bmp = loadedBitmap
+                    if (bmp != null && activeHandleIndex in 0..3 && imageRect.width > 0f) {
+                        val corners = workingQuad.asList()
+                        val focusNorm = corners[activeHandleIndex]
+                        val prevNorm = corners[(activeHandleIndex + 3) % 4]
+                        val nextNorm = corners[(activeHandleIndex + 1) % 4]
+                        drawCropCornerMagnifier(
+                            imageBitmap = bmp,
+                            focusNormalized = CropPoint(focusNorm.x, focusNorm.y),
+                            focusCanvasPos = pts[activeHandleIndex],
+                            renderedImageWidthPx = imageRect.width,
+                            adjacentNormalizedPoints = listOf(
+                                CropPoint(prevNorm.x, prevNorm.y),
+                                CropPoint(nextNorm.x, nextNorm.y)
+                            ),
+                            loupeRadiusDp = 46.dp,
+                            accentColor = Color(0xFF38BDF8)
+                        )
                     }
                 }
             }

@@ -1318,6 +1318,52 @@ fun ImageCropDialog(
                                 drawLine(accent, Offset(left, bottom), Offset(left + len, bottom), strokeWidth = handleStrokePx)
                                 drawLine(accent, Offset(left, bottom - len), Offset(left, bottom), strokeWidth = handleStrokePx)
                             }
+
+                            // Precision corner/edge magnifier loupe while dragging so finger never obscures the point
+                            if (activeHandle != CropDragHandle.NONE && activeHandle != CropDragHandle.MOVE) {
+                                val activeQuad = if (selectionMode == CropSelectionMode.DOCUMENT_QUAD) {
+                                    cropQuad
+                                } else {
+                                    CropQuad.fromBounds(cropBounds)
+                                }
+                                val (focusNorm, adjacentNorms) = when (activeHandle) {
+                                    CropDragHandle.TOP_LEFT -> activeQuad.topLeft to listOf(activeQuad.topRight, activeQuad.bottomLeft)
+                                    CropDragHandle.TOP_RIGHT -> activeQuad.topRight to listOf(activeQuad.topLeft, activeQuad.bottomRight)
+                                    CropDragHandle.BOTTOM_RIGHT -> activeQuad.bottomRight to listOf(activeQuad.topRight, activeQuad.bottomLeft)
+                                    CropDragHandle.BOTTOM_LEFT -> activeQuad.bottomLeft to listOf(activeQuad.topLeft, activeQuad.bottomRight)
+                                    CropDragHandle.TOP -> CropPoint(
+                                        (activeQuad.topLeft.x + activeQuad.topRight.x) / 2f,
+                                        (activeQuad.topLeft.y + activeQuad.topRight.y) / 2f
+                                    ) to listOf(activeQuad.topLeft, activeQuad.topRight)
+                                    CropDragHandle.RIGHT -> CropPoint(
+                                        (activeQuad.topRight.x + activeQuad.bottomRight.x) / 2f,
+                                        (activeQuad.topRight.y + activeQuad.bottomRight.y) / 2f
+                                    ) to listOf(activeQuad.topRight, activeQuad.bottomRight)
+                                    CropDragHandle.BOTTOM -> CropPoint(
+                                        (activeQuad.bottomLeft.x + activeQuad.bottomRight.x) / 2f,
+                                        (activeQuad.bottomLeft.y + activeQuad.bottomRight.y) / 2f
+                                    ) to listOf(activeQuad.bottomLeft, activeQuad.bottomRight)
+                                    CropDragHandle.LEFT -> CropPoint(
+                                        (activeQuad.topLeft.x + activeQuad.bottomLeft.x) / 2f,
+                                        (activeQuad.topLeft.y + activeQuad.bottomLeft.y) / 2f
+                                    ) to listOf(activeQuad.topLeft, activeQuad.bottomLeft)
+                                    else -> null to emptyList()
+                                }
+                                if (focusNorm != null) {
+                                    val focusCanvasPos = Offset(
+                                        imageRect.left + focusNorm.x * imageRect.width,
+                                        imageRect.top + focusNorm.y * imageRect.height
+                                    )
+                                    drawCropCornerMagnifier(
+                                        imageBitmap = imageBitmap,
+                                        focusNormalized = focusNorm,
+                                        focusCanvasPos = focusCanvasPos,
+                                        renderedImageWidthPx = imageRect.width,
+                                        adjacentNormalizedPoints = adjacentNorms,
+                                        accentColor = accent
+                                    )
+                                }
+                            }
                         }
                     }
                 }

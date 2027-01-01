@@ -20,6 +20,15 @@ data class DocumentQuad(
     val bottomLeft: NormalizedPoint = NormalizedPoint(0.08f, 0.92f)
 ) {
     fun asList(): List<NormalizedPoint> = listOf(topLeft, topRight, bottomRight, bottomLeft)
+
+    companion object {
+        val FULL = DocumentQuad(
+            topLeft = NormalizedPoint(0f, 0f),
+            topRight = NormalizedPoint(1f, 0f),
+            bottomRight = NormalizedPoint(1f, 1f),
+            bottomLeft = NormalizedPoint(0f, 1f)
+        )
+    }
 }
 
 enum class ScanFilterMode(val label: String) {

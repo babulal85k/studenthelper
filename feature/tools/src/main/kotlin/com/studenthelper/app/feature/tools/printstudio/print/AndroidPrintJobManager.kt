@@ -9,6 +9,7 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import com.studenthelper.app.core.ui.i18n.findActivity
 import com.studenthelper.app.feature.tools.photoeditor.dpi.DpiDimensionCalculator
 import com.studenthelper.app.feature.tools.printstudio.domain.PaperConfig
 import com.studenthelper.app.feature.tools.printstudio.domain.PaperOrientation
@@ -38,7 +39,8 @@ object AndroidPrintJobManager {
         project: PrintProject,
         pdfFile: File
     ): Boolean {
-        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+        val hostContext = context.findActivity() ?: context
+        val printManager = hostContext.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             ?: return false
 
         val jobName = "StudentHelper_${project.name.ifBlank { "PassportSheet" }}"

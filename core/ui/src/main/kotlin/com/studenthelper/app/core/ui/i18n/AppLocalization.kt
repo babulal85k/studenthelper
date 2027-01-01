@@ -1,5 +1,6 @@
 package com.studenthelper.app.core.ui.i18n
 
+import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
@@ -37,6 +38,16 @@ private class LocalizedContextWrapper(
     private val localizedResources: Resources
 ) : ContextWrapper(base) {
     override fun getResources(): Resources = localizedResources
+}
+
+/**
+ * Unwraps any [ContextWrapper] chain (including [LocalizedContextWrapper]) to locate
+ * the hosting [Activity] for APIs such as ML Kit Document Scanner or Android PrintManager.
+ */
+tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /**

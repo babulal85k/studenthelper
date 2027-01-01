@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studenthelper.app.core.ui.components.CropPoint
+import com.studenthelper.app.core.ui.components.drawCropCornerMagnifier
 import com.studenthelper.app.feature.tools.photoeditor.crop.CropAndBoundaryEngine
 import com.studenthelper.app.feature.tools.photoeditor.crop.QuadCorner
 import com.studenthelper.app.feature.tools.photoeditor.domain.EditorPoint
@@ -179,6 +182,7 @@ fun PhotoEditorCanvas(
             // 2. INDEPENDENT 4-CORNER CROP & PERSPECTIVE OVERLAY
             if (activeTool == EditorToolTab.CROP && canvasSize.width > 0 && canvasSize.height > 0) {
                 CropHandlesOverlay(
+                    previewBitmap = previewFrame.imageBitmap,
                     committedQuad = committedQuad,
                     liveQuadFlow = liveQuadFlow,
                     canvasSize = canvasSize,
@@ -303,6 +307,7 @@ private fun GpuPreviewImageLayer(
  */
 @Composable
 private fun CropHandlesOverlay(
+    previewBitmap: ImageBitmap,
     committedQuad: PerspectiveQuad,
     liveQuadFlow: StateFlow<PerspectiveQuad?>,
     canvasSize: IntSize,
@@ -390,6 +395,7 @@ private fun CropHandlesOverlay(
             .drawWithCache {
                 // Allocated ONCE per canvas size; reused every frame via rewind()
                 val polyPath = Path()
+                val loupeClipPath = Path()
                 val borderStroke = Stroke(width = 3.dp.toPx())
                 val handleBorderStroke = Stroke(width = 2.5.dp.toPx())
                 val gridStrokePx = 1.dp.toPx()
@@ -459,6 +465,47 @@ private fun CropHandlesOverlay(
                     drawHandle(QuadCorner.TOP_RIGHT, trX, trY)
                     drawHandle(QuadCorner.BOTTOM_RIGHT, brX, brY)
                     drawHandle(QuadCorner.BOTTOM_LEFT, blX, blY)
+
+                    // Precision magnifier loupe while dragging any corner
+                    if (activeCorner != null) {
+                        val fitScale = minOf(
+                            w / imageWidth.coerceAtLeast(1).toFloat(),
+                            h / imageHeight.coerceAtLeast(1).toFloat()
+                        )
+                        val renderedWidthPx = imageWidth * fitScale * zoomScale
+                        fun EditorPoint.toCropPoint() = CropPoint(x, y)
+                        val (focusNorm, focusPos, adjacent) = when (activeCorner) {
+                            QuadCorner.TOP_LEFT -> Triple(
+                                q.topLeft.toCropPoint(),
+                                Offset(tlX, tlY),
+                                listOf(q.topRight.toCropPoint(), q.bottomLeft.toCropPoint())
+                            )
+                            QuadCorner.TOP_RIGHT -> Triple(
+                                q.topRight.toCropPoint(),
+                                Offset(trX, trY),
+                                listOf(q.topLeft.toCropPoint(), q.bottomRight.toCropPoint())
+                            )
+                            QuadCorner.BOTTOM_RIGHT -> Triple(
+                                q.bottomRight.toCropPoint(),
+                                Offset(brX, brY),
+                                listOf(q.topRight.toCropPoint(), q.bottomLeft.toCropPoint())
+                            )
+                            QuadCorner.BOTTOM_LEFT -> Triple(
+                                q.bottomLeft.toCropPoint(),
+                                Offset(blX, blY),
+                                listOf(q.topLeft.toCropPoint(), q.bottomRight.toCropPoint())
+                            )
+                        }
+                        drawCropCornerMagnifier(
+                            imageBitmap = previewBitmap,
+                            focusNormalized = focusNorm,
+                            focusCanvasPos = focusPos,
+                            renderedImageWidthPx = renderedWidthPx,
+                            adjacentNormalizedPoints = adjacent,
+                            accentColor = accentColor,
+                            reusableClipPath = loupeClipPath
+                        )
+                    }
                 }
             }
     )
